@@ -1,0 +1,267 @@
+.guide-intro[hidden] {
+  display: none;
+}
+.veil:has(+ .panel .art-inspector) {
+  z-index: 13;
+}
+.panel:has(.art-inspector) {
+  z-index: 14;
+}
+.field-art .tripod-ink {
+  mix-blend-mode: multiply;
+}
+.booking-form .point-pair {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+}
+@media (max-width: 355px) {
+  .booking-form .point-pair {
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+  }
+}
+.field-art {
+  --figure-paper: #fff;
+  stroke-width: 1;
+  display: block;
+  width: 100%;
+  max-width: 410px;
+  height: auto;
+  margin-inline: auto;
+  background: var(--figure-paper);
+  border-radius: 12px;
+  padding: 7px;
+  color: #20282c;
+  font-family: Inter, system-ui, sans-serif;
+  letter-spacing: normal;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+.walkthrough .active-reading {
+  color: #075473;
+  font-weight: 680;
+  border-bottom: 2px solid currentColor;
+  padding-block: 2px;
+}
+.inspect-art {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  cursor: zoom-in;
+  border-radius: 10px;
+  text-align: left;
+  font-weight: normal;
+}
+.panel.wide:has(.art-inspector) {
+  width: min(960px, calc(100% - 14px));
+}
+.panel:has(.art-inspector) .body {
+  padding: 12px 12px 18px;
+}
+.art-inspector,
+.art-window {
+  min-width: 0;
+}
+.art-window {
+  overflow: auto;
+  overscroll-behavior-x: contain;
+}
+.art-inspector .field-art {
+  max-width: none;
+  padding: 0;
+}
+.art-window.enlarged .field-art {
+  width: max(550px, 135%);
+}
+.art-tools {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  justify-content: space-between;
+  line-height: 1.45;
+  margin: 12px 6px 0;
+}
+.art-tools p {
+  margin: 0;
+  font-size: 15px;
+}
+.art-tools .icon {
+  background: var(--faint);
+  flex-shrink: 0;
+}
+.manual-list {
+  line-height: 1.46;
+}
+.manual-list details + details {
+  margin-top: 0;
+}
+.manual-list summary {
+  min-height: 52px;
+  font-weight: 570;
+  padding-block: 11px;
+}
+.manual-list details[open] > summary {
+  color: #07577c;
+}
+.manual {
+  display: grid;
+  gap: 14px;
+  font-size: 16px;
+  min-width: 0;
+}
+.manual p,
+.manual li {
+  text-wrap: pretty;
+  margin: 0;
+}
+.manual li + li {
+  margin-top: 10px;
+}
+.manual ol,
+.manual ul {
+  padding-left: 1.35em;
+  margin: 0;
+}
+.manual li::marker {
+  font-weight: 650;
+  color: #8c451b;
+}
+.manual code {
+  font-size: 0.94em;
+  color: #07577c;
+  overflow-wrap: anywhere;
+}
+.manual .worked-note {
+  border-left: 3px solid #cf8937;
+  padding: 3px 0 3px 13px;
+  color: #363936;
+  font-variant-numeric: tabular-nums;
+}
+.guide-shortcuts {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.guide-shortcuts button {
+  font-size: 14px;
+  font-weight: 560;
+  padding: 7px 13px;
+  border-radius: 50px;
+  min-height: 42px;
+  color: #1d4659;
+  background: #edf3f5;
+}
+.how > summary {
+  font-size: 14px;
+  text-decoration: underline;
+  justify-content: flex-start;
+  min-height: 44px;
+}
+.how,
+.how + details {
+  border: none;
+  margin-block: 0;
+}
+.how p {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.worked {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.worked figure {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.worked figcaption {
+  font-size: 14px;
+  font-weight: 630;
+  color: #454845;
+}
+.worked dl {
+  margin: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.worked dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 6px 0;
+  gap: 6px;
+}
+.worked dd {
+  margin: 0;
+  font-weight: 570;
+  white-space: nowrap;
+}
+.worked dl > div:last-child {
+  color: #074763;
+  border-top: 1px solid #9bb9c5;
+  font-weight: 640;
+  font-size: 16px;
+}
+.water-help[open] {
+  grid-column: 1/-1;
+}
+.water-help .worked p {
+  color: var(--ink);
+  margin: 0;
+}
+.booking-form .water-help[open] {
+  margin-top: -9px;
+}
+.booking-form .water-help {
+  margin-bottom: 0;
+}
+.booking-form .field,
+.booking-form input,
+.booking-form textarea {
+  scroll-margin-block: 28px;
+}
+.booking-form .field:has(.voice) {
+  position: relative;
+}
+@media (max-width: 480px) {
+  .manual {
+    font-size: 15px;
+  }
+  .manual-list summary {
+    font-size: 15px;
+  }
+  .worked .field-art,
+  .manual .field-art,
+  .walkthrough .field-art {
+    padding: 2px;
+  }
+  .guide-shortcuts button {
+    flex: 1 1 42%;
+    min-height: 44px;
+  }
+  .worked dl {
+    font-size: 13px;
+  }
+  .worked dl > div:last-child {
+    font-size: 15px;
+  }
+  .booking-form .pair:has(.water-help) {
+    align-items: start;
+  }
+  .booking-form .pair:has(.water-help:not([open])) {
+    align-items: end;
+  }
+}
+@media (pointer: coarse) {
+  .booking-form .control input,
+  .booking-form select,
+  .booking-form textarea {
+    min-height: 46px;
+  }
+  .booking-form .control input:not(.reading):not(.waterline),
+  .booking-form select,
+  .booking-form textarea {
+    font-size: max(16px, 1rem);
+  }
+}

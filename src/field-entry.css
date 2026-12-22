@@ -1,0 +1,277 @@
+.booking-form {
+  gap: 14px;
+}
+.booking-form .field {
+  gap: 5px;
+}
+.booking-form .readings {
+  align-items: flex-end;
+}
+.booking-form .readings:has(.waterline) {
+  grid-template-columns: minmax(0, 0.93fr) minmax(0, 1.07fr);
+}
+.booking-form .readings label {
+  text-wrap: balance;
+}
+.booking-form .row-notes textarea {
+  height: 50px;
+  min-height: 50px;
+  margin-top: 5px;
+}
+.booking-form .row-notes textarea:not(:placeholder-shown) {
+  height: auto;
+  min-height: 72px;
+}
+.row-notes .voice {
+  top: 24px;
+}
+.water-choice > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #eeeee9;
+  padding: 4px;
+  gap: 3px;
+  border-radius: 13px;
+}
+.water-choice button {
+  font-size: 14px;
+  min-height: 41px;
+  padding: 5px 1px;
+  border-radius: 9px;
+}
+.water-choice button[aria-pressed='true'] {
+  color: white;
+  background: var(--ink);
+  box-shadow: 0 2px 4px #0002;
+}
+.water-choice p,
+.water-help p,
+.shoe-math,
+.ref-check {
+  font-size: 14px;
+  line-height: 1.42;
+}
+.water-choice p,
+.water-help p {
+  margin: 9px 0 0;
+  color: var(--quiet);
+}
+.water-help {
+  align-self: end;
+  border: none;
+  min-width: 0;
+}
+.water-help[open] {
+  grid-column: 1/-1;
+}
+.water-help summary {
+  font-size: 14px;
+  min-height: 44px;
+  display: flex;
+  justify-content: center;
+  padding: 0 4px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.water-help[open] summary {
+  justify-content: flex-start;
+}
+.correction {
+  font-size: 14px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.local-records {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--quiet);
+}
+.local-records button {
+  min-height: 44px;
+}
+.live-result {
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.live-result > div {
+  display: grid;
+  text-align: right;
+  gap: 4px;
+}
+.live-result b + b {
+  font-weight: 550;
+  font-size: 15px;
+}
+.shoe-math {
+  margin-bottom: -7px;
+}
+.datum-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--quiet);
+  gap: 6px;
+}
+.datum-switch .textaction {
+  font-size: 13px;
+  white-space: nowrap;
+  padding: 0 3px;
+  min-height: 40px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  flex-shrink: 0;
+}
+.datum-switch .textaction[aria-pressed='true'] {
+  font-weight: 700;
+}
+.modes:has(+ .datum-switch) {
+  margin-bottom: 0;
+}
+.ref-check {
+  margin-top: 6px;
+}
+@media print {
+  .toast,
+  .datum-switch button,
+  .rowlink svg,
+  .resultpoint button:not(.rowlink) {
+    display: none !important;
+  }
+  .datum-switch {
+    margin-block: 7pt;
+  }
+  .sheet thead {
+    display: table-header-group;
+  }
+  .sheet table {
+    page-break-inside: auto;
+  }
+  .multi-rl .extra {
+    display: table-cell;
+    max-width: 210px;
+  }
+  .level-grid th,
+  .level-grid td {
+    font-size: 10pt;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .level-grid .cell small {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .level-grid td:first-child {
+    max-width: 8em;
+  }
+  .sheet .rl-col {
+    white-space: nowrap;
+  }
+}
+.sheetfoot [aria-pressed='true'] svg {
+  fill: #c1e6f9;
+  stroke: #114771;
+}
+.level-grid .rl-col {
+  background-color: #18160306;
+}
+.level-grid th.rl-col {
+  background: #ecece7;
+}
+.level-grid th.rl-col small {
+  font-size: inherit;
+  font-weight: inherit;
+}
+.level-grid .rl-col + .rl-col {
+  background-color: #11477109;
+}
+.level-grid th.rl-col + .rl-col {
+  background: #eaf0f3;
+}
+.multi-rl th,
+.multi-rl td {
+  padding-inline: 7px;
+}
+.multi-rl .extra {
+  overflow-wrap: anywhere;
+}
+.multi-rl td:first-child {
+  max-width: 8rem;
+}
+@media (max-width: 1100px) {
+  .multi-rl td,
+  .multi-rl th {
+    font-size: 13px;
+    padding-inline: 5px;
+  }
+  .multi-rl td:first-child {
+    max-width: 12vw;
+  }
+}
+@media (max-width: 625px) {
+  .multi-rl .rl-col small {
+    display: block;
+    font-size: 11px;
+  }
+  .sheet.multi-rl td,
+  .sheet.multi-rl th {
+    padding-inline: 4px;
+  }
+  .sheet.multi-rl td:first-child,
+  .sheet.multi-rl th:first-child {
+    max-width: 17vw;
+    padding-left: 6px;
+  }
+  .job .entry .booking-form {
+    gap: 12px;
+  }
+  .booking-form .pair {
+    gap: 10px;
+  }
+  .booking-form .readings .field {
+    font-size: 13px;
+  }
+  .booking-form .readings .control input {
+    padding-inline: 8px;
+    font-size: 19px;
+  }
+  .booking-form .readings .control .neg {
+    width: 28px;
+  }
+  .booking-form .readingwrap input {
+    height: 48px;
+    font-size: 20px;
+  }
+  .datum-switch > span {
+    font-size: 12px;
+  }
+  .datum-switch .textaction {
+    font-size: 13px;
+  }
+}
+@media (max-width: 370px) {
+  .sheet.multi-rl td,
+  .sheet.multi-rl th {
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+  .booking-form .readings .control input {
+    font-size: 17px;
+  }
+  .booking-form .readings .control small {
+    margin-right: 5px;
+  }
+  .booking-form .readings .field {
+    font-size: 12px;
+  }
+  .datum-switch > span {
+    max-width: 165px;
+  }
+}
