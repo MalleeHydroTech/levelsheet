@@ -135,20 +135,6 @@
   color: #363936;
   font-variant-numeric: tabular-nums;
 }
-.guide-shortcuts {
-  display: flex;
-  gap: 7px;
-  flex-wrap: wrap;
-}
-.guide-shortcuts button {
-  font-size: 14px;
-  font-weight: 560;
-  padding: 7px 13px;
-  border-radius: 50px;
-  min-height: 42px;
-  color: #1d4659;
-  background: #edf3f5;
-}
 .how > summary {
   font-size: 14px;
   text-decoration: underline;
@@ -235,10 +221,6 @@
   .manual .field-art,
   .walkthrough .field-art {
     padding: 2px;
-  }
-  .guide-shortcuts button {
-    flex: 1 1 42%;
-    min-height: 44px;
   }
   .worked dl {
     font-size: 13px;

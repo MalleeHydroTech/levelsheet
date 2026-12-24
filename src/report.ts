@@ -1,3 +1,6 @@
+import { version } from '../package.json'
+import { datumLabel, gaugeName, markStatus, plateDifference, plateReview } from './presentation'
+import { rowName, when } from './data'
 import fontkit from '@pdf-lib/fontkit'
 import { PDFDocument, PageSizes, StandardFonts, grayscale, rgb } from 'pdf-lib'
 import type { Color, PDFFont, PDFImage, PDFPage } from 'pdf-lib'
@@ -9,13 +12,13 @@ const left = 37,
   right = width - left,
   bottom = height - 56,
   measure = right - left
-const ink = rgb(0.095, 0.095, 0.085),
-  graphite = rgb(0.31, 0.31, 0.29),
+const ink = rgb(0.069, 0.113, 0.141),
+  graphite = rgb(0.238, 0.297, 0.33),
   light = grayscale(0.8),
   sun = rgb(1, 0.72, 0.24),
-  paper = rgb(0.957, 0.953, 0.932),
+  paper = rgb(0.94, 0.956, 0.958),
   water = rgb(0.925, 0.961, 0.975),
-  change = rgb(1, 0.964, 0.879)
+  change = rgb(1, 0.973, 0.921)
 const status = {
   pass: ['Pass', rgb(0.05, 0.37, 0.25)],
   fail: ['Fail', rgb(0.69, 0.15, 0.09)],
@@ -101,13 +104,6 @@ type TableLayout = {
   keepAfter?: number
 }
 
-function displayDate(date: string) {
-  const day = new Date(date + 'T00:00:00Z')
-  return Number.isFinite(day.getTime())
-    ? day.toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
-    : 'Undated'
-}
-
 /** Coordinates in this class are points from the top left of the sheet. */
 class Paper {
   private page!: PDFPage
@@ -123,7 +119,7 @@ class Paper {
     private image: PDFImage | undefined,
     private job: Job,
   ) {
-    this.date = displayDate(job.date)
+    this.date = when(job.date)
     this.context =
       (job.kind === 'survey'
         ? job.station && 'Station ' + job.station
@@ -193,7 +189,12 @@ class Paper {
     } else {
       const job = this.job
       const tags = [job.practice && 'Practice', !job.done && 'Draft', this.date].filter(Boolean).join('     ')
-      const place = job.kind === 'survey' ? job.site.trim() : ''
+      const place =
+        job.kind !== 'survey'
+          ? ''
+          : job.practice
+            ? job.site.trim().replace(/ \(practice\)$/, '')
+            : job.site.trim()
       const label = [title, job.station && 'Station ' + job.station, tags, job.zone]
         .filter(Boolean)
         .join('     ')
@@ -222,7 +223,7 @@ class Paper {
       }
     }
     this.rule(ink, 0.8)
-    this.band(left, this.y - 1.5, 43, 3, sun)
+    this.band(left, this.y - 1.2, 32, 2.4, sun)
     this.y += 14
   }
 
@@ -241,7 +242,7 @@ class Paper {
       this.page = page
       this.y = height - 45
       this.rule()
-      this.draw(this.text('LevelSheet', 9, true), left, this.y + 17)
+      this.draw(this.text('LevelSheet ' + version, 9, true), left, this.y + 17)
       const id = this.wrap(ref, measure - 150, 8.5, false, graphite)
       this.draw(
         id.length === 1 ? id[0] : this.text(stamp, 8.5, false, graphite),
@@ -321,7 +322,7 @@ class Paper {
     this.space(h + 13)
     this.y += 1
     this.band(left, this.y, measure, h, paper)
-    this.band(left, this.y, 2.5, h, colour)
+    this.band(left, this.y, 2.3, h, colour)
     for (const c of cells) {
       c.label.forEach((line, i) => this.draw(line, c.x, this.y + 16 + i * 10))
       c.main.forEach((line, i) => this.draw(line, c.x, this.y + 23 + lines * 10 + i * 14))
@@ -341,7 +342,7 @@ class Paper {
     const cols = columns.map(([name, w, align = 'left']) => {
       const span = w * scale
       const room = span - gutter
-      const labels = this.wrap(name, room, 8.2, true, graphite)
+      const labels = this.wrap(name, room, 8.2, true, ink)
       const col = { x, room, labels, align }
       x += span
       return col
@@ -351,7 +352,7 @@ class Paper {
       Math.max(...cols.map((c) => c.labels.length)) * 10 + 10 + (title ? 28 : 0) + notes.length * 12
     const heading = () => {
       if (title) {
-        this.draw(this.text(title, 14, true), left, this.y + 18)
+        this.draw(this.text(title, 14, true), left, this.y + 16)
         this.y += 28
       }
       notes.forEach((line, i) => this.draw(line, left, this.y + 4 + i * 12))
@@ -377,7 +378,7 @@ class Paper {
         const cell = row[i] ?? ''
         if (typeof cell === 'string') {
           if (cols[i].align === 'right' && cell) {
-            const number = this.text(cell, size, sum || cols[i].labels.some((l) => l.str === '(mLGH)'))
+            const number = this.text(cell, size, sum || cols[i].labels.some((l) => l.str === '(mGD)'))
             const w = number.font.widthOfTextAtSize(number.str, size)
             if (w > room && w / room < 1.42) number.size *= room / w
             if (w / room < 1.42) return [number]
@@ -408,7 +409,8 @@ class Paper {
       }
       return (room + before - after) / 2
     })
-    const rowHeight = (n: number) => (size + 3) * n + 9
+    const rowGap = 12
+    const rowHeight = (n: number) => (size + 3) * n + rowGap
     const firstHeight = rowHeight(prepared[0].count)
     this.space(head + (head + firstHeight <= bottom - 72 ? firstHeight : 55))
     heading()
@@ -428,13 +430,13 @@ class Paper {
       this.block(
         count,
         size + 3,
-        9,
+        rowGap,
         (i, y) => {
           const colour = sum ? paper : shades[index]
           // Paint once, behind all lines of this row on the current page. A
           // later strip must never cover descenders in the previous line.
           if (colour && i === firstLine) {
-            const fits = Math.floor((bottom - y - 9) / (size + 3))
+            const fits = Math.floor((bottom - y - rowGap) / (size + 3))
             this.band(left, y, measure, rowHeight(Math.min(count - i, fits)), colour)
           }
           cols.forEach(({ x, room, align }, j) => {
@@ -451,13 +453,13 @@ class Paper {
                 ),
               )
             }
-            this.draw(line, x + gutter / 2 + offset, y + size + 4, align)
+            this.draw(line, x + gutter / 2 + offset, y + size + 5.5, align)
           })
         },
         next,
         head,
       )
-      this.rule(sum ? graphite : light)
+      this.rule(sum ? graphite : light, sum ? 0.7 : 0.32)
     }
     this.y += 15
   }
@@ -470,7 +472,8 @@ const signed = (n: Val, places = 4) =>
   valid(n) ? (Number(compact(n, places)) > 0 ? '+' : '') + compact(n, places) : ''
 const mm = (n: Val) => (valid(n) ? signed(n) + ' mm' : '')
 // Retain entered decimal places. House style uses at least one place for a displayed RL.
-const level = (v: string, datum: string) => (v ? (/^[+-]?\d+$/.test(v) ? v + '.0' : v) + 'm' + datum : '')
+const level = (v: string, datum: string) =>
+  v ? (/^[+-]?\d+$/.test(v) ? v + '.0' : v) + 'm' + datumLabel(datum) : ''
 const join = (...parts: string[]) => parts.filter(Boolean).join('. ')
 
 function metadata(p: Paper, j: Job) {
@@ -498,10 +501,12 @@ function pointDetails(j: Survey, r: Row, result: ResultRow, places: number) {
     parts.push(r.verified ? 'Mark verified' : 'Mark unverified')
   if (r.type === 'SG') {
     const range = r.low && r.high ? r.low + ' to ' + r.high + ' m' : ''
-    if (range) parts.push((r.stacked ? 'Stacked plates ' : 'Plate ') + range)
+    if (range && (r.stacked || r.name.trim() || !gaugeName(r)))
+      parts.push((r.stacked ? 'Stacked plates ' : 'Plate ') + range)
     if (r.stacked && r.step) parts.push('Plate length ' + r.step + ' m')
     if (r.mark) parts.push('Graduation ' + r.mark + ' m')
-    if (valid(result.error)) parts.push('Plate error ' + mm(result.error))
+    if (valid(result.error)) parts.push(plateDifference(result.error))
+    if (r.leftInPlace) parts.push('No adjustment made.')
     if (r.stacked) {
       const low = decimal(r.low),
         high = decimal(r.high),
@@ -566,6 +571,9 @@ function pointDetails(j: Survey, r: Row, result: ResultRow, places: number) {
   }
   if (r.type === 'CTR') {
     if (r.device) parts.push(r.device)
+    const contact = result.contact[j.datum]
+    if (r.offsetKind !== 'direct' && valid(contact))
+      parts.push('Staff contact ' + level(fixed(contact, places), j.datum))
     if (r.offsetKind === 'unknown') parts.push('Unknown offset. Only the staff contact RL is available')
     else if (r.offsetKind === 'direct') parts.push('Sensing point at staff contact')
     else if (r.offset) {
@@ -589,7 +597,7 @@ function pointDetails(j: Survey, r: Row, result: ResultRow, places: number) {
     )
   const warnings = result.warnings.filter(
     (w) =>
-      !(w === 'CTR uses an estimated offset.' && r.offsetKind === 'estimated' && r.offset) &&
+      w !== 'Plate outside the survey policy limit.' &&
       !(w === 'CTR offset unknown. Only the contact level is available.' && r.offsetKind === 'unknown'),
   )
   return [join(...parts), r.actionNote, ...warnings].filter(Boolean).join('\n')
@@ -603,7 +611,7 @@ function surveyReport(p: Paper, j: Survey) {
     .map(
       (d) =>
         ({
-          LGH: 'LGH is the height relative to the local gauge datum.',
+          LGH: 'GD is the local gauge datum.',
           AHD: 'AHD is the Australian Height Datum.',
           ASS: 'ASS is an assumed datum.',
         })[d],
@@ -611,7 +619,7 @@ function surveyReport(p: Paper, j: Survey) {
     .join(' ')
   const shades = j.rows.map((r) => (r.type === 'WL' ? water : r.role === 'change' ? change : undefined))
   const start = j.rows.find((s) => s.role === 'start')
-  const reference = start?.verified ? 'Verified' : 'Unverified'
+  const reference = j.openingCheck ? 'Check register' : start ? markStatus(j) : 'Unknown'
   const readings = [
     j.opening,
     j.tieValue,
@@ -627,14 +635,17 @@ function surveyReport(p: Paper, j: Survey) {
   p.start('Level run')
   metadata(p, j)
   p.fields(
-    ['Reference mark', start?.name || 'Unknown'],
+    ['Reference mark', start ? start.name + ' (' + start.type + ')' : 'Unknown'],
     ['Mark and datum', reference],
     ['Opening RL', level(j.opening, j.datum)],
     ['Gauge zero', decimal(j.zero) !== null ? level(j.zero, 'AHD') : ''],
   )
   if (j.tieId || j.tieValue || j.tieNote)
     p.fields(
-      ['Connection point', j.rows.find((r) => r.id === j.tieId)?.name || 'Unknown'],
+      [
+        'Connection point',
+        j.rows.some((r) => r.id === j.tieId) ? rowName(j.rows.find((r) => r.id === j.tieId)!) : 'Unknown',
+      ],
       ['Assigned RL', level(j.tieValue, j.tieDatum)],
       ['Source of connection', j.tieNote, 2],
     )
@@ -654,6 +665,19 @@ function surveyReport(p: Paper, j: Survey) {
     r.type === 'WL' && (rows[i].levels[j.datum] === null || !r.time) ? [i + 1] : [],
   )
   const checks = [...result.warnings]
+  if (j.openingCheck)
+    checks.unshift(
+      j.openingCheck + (start?.verified && j.datum !== 'ASS' ? ' The operator marked it as verified.' : ''),
+    )
+  const pending = plateReview(j, result).flatMap((v, i) => (v.pending ? [i + 1] : []))
+  if (pending.length)
+    checks.push(
+      'Plate outside policy limit. No action recorded for ' +
+        (pending.length > 1 ? 'rows ' : 'row ') +
+        pending.join(', ') +
+        '.',
+    )
+  if (verdict === 'fail') checks.push('Repeat the survey before moving a plate.')
   if (incompleteWater.length)
     checks.push(
       'Incomplete water observation' +
@@ -662,7 +686,7 @@ function surveyReport(p: Paper, j: Survey) {
         '.',
     )
   p.fields(['Checks', checks.join('\n')])
-  const rlCols: Column[] = datums.map((d) => ['RL\n(m' + d + ')', 59, 'right'])
+  const rlCols: Column[] = datums.map((d) => ['RL\n(m' + datumLabel(d) + ')', 59, 'right'])
   if (rows.length) {
     const hasTime = j.rows.some((r) => r.time)
     const times: Column[] = hasTime ? [['Time', 39, 'centre']] : []
@@ -688,7 +712,7 @@ function surveyReport(p: Paper, j: Survey) {
         return [
           String(i + 1),
           r.type,
-          { main: r.name, detail: role },
+          { main: rowName(r), detail: role },
           ...(hasTime ? [r.time] : []),
           ...datums.map((d) => fmt(result.levels[d])),
           [r.description, pointDetails(j, r, result, places), r.correctionLog].filter(Boolean).join('\n'),
@@ -713,7 +737,7 @@ function surveyReport(p: Paper, j: Survey) {
     ['Gauge zero', decimal(j.zero) !== null ? level(j.zero, 'AHD') : ''],
   )
   const sights: Column[] = ['BS', 'IS', 'FS', 'Rise', 'Fall'].map((l) => [l + '\n(m)', 44, 'right'])
-  const levels: Column[] = datums.map((d) => ['RL\n(m' + d + ')', 50, 'right'])
+  const levels: Column[] = datums.map((d) => ['RL\n(m' + datumLabel(d) + ')', 50, 'right'])
   p.table(
     'Staff observations',
     [
@@ -730,12 +754,12 @@ function surveyReport(p: Paper, j: Survey) {
         r.bs,
         r.is,
         r.fs,
-        fmt(result.rise),
-        fmt(result.fall),
+        result.fall ? '' : fmt(result.rise),
+        result.rise ? '' : fmt(result.fall),
         ...datums.map((d) => fmt(result.contact[d])),
         r.type,
         {
-          main: r.name,
+          main: rowName(r),
           detail: [
             r.role === 'change' ? 'Change point' : '',
             usesReference(r)
@@ -776,14 +800,14 @@ function surveyReport(p: Paper, j: Survey) {
   )
   const rule =
     j.policy.rule === 'workbook'
-      ? 'Greater of 4 and the square root of the change point count, in mm'
+      ? 'Use 4 mm or the square root of the number of change points in mm, whichever is greater.'
       : j.policy.rule === 'changes'
         ? j.policy.base + ' plus the square root of the change point count, in mm'
         : 'Fixed at ' + j.policy.fixed + ' mm'
   p.fields(
     ['Survey policy', valid(allowance) ? rule : 'Unknown', 2],
     [
-      'Plate adjustment threshold',
+      'Plate limit',
       j.rows.some((r) => r.type === 'SG') && j.policy.plateLimit ? j.policy.plateLimit + ' mm' : '',
     ],
   )
@@ -828,7 +852,7 @@ function surveyReport(p: Paper, j: Survey) {
         ['No.', 25, 'centre'],
         ['Time', 39, 'centre'],
         ['Method', 97],
-        ['Calculation (m' + primary + ')', measure - 161 - 59 * datums.length],
+        ['Calculation (m' + datumLabel(primary) + ')', measure - 161 - 59 * datums.length],
         ...rlCols,
       ],
       waterRows,
@@ -902,7 +926,7 @@ export async function makePDF(job: Job): Promise<Uint8Array> {
     [
       job.kind === 'survey' ? 'Level run' : 'Two-peg test',
       job.kind === 'survey' ? job.station : job.serial,
-      job.date,
+      when(job.date),
     ]
       .filter(Boolean)
       .join(' - '),

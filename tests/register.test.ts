@@ -20,6 +20,7 @@ import {
   remember,
   replacement,
   stationIndex,
+  template,
   totalMarks,
   usable,
 } from '../src/register'
@@ -31,7 +32,7 @@ const headings = (
   'reading_method,last_calibration_date,last_two_peg_date'
 ).split(',')
 type Entry = Record<string, string>
-const station = { station_number: '0008', station_name: 'Wattleglass Creek at Lantern Bend' }
+const station = { station_number: '0008', station_name: 'Five Mile Creek' }
 const mark = { ...station, mark_name: 'Pin 1', mark_type: 'BM', rl_lgh_m: '0.0000' }
 const instrument = {
   serial_number: '0007',
@@ -61,6 +62,47 @@ function fieldJob() {
   return j
 }
 
+test('the register example uses every column, all four mark types and both reading methods', () => {
+  const text = registerCSV(template)
+  const loaded = parseRegister(text)
+  assert.deepEqual(loaded, template)
+  assert.match(text, /"18\/06\/2026","03\/12\/2026"/)
+  assert.ok(loaded.stations.every((s) => /^[1-9]\d{5}$/.test(s.number)))
+  assert.equal(loaded.stations[0].number, '123456')
+  assert.deepEqual(
+    new Set(loaded.stations.flatMap((s) => s.marks.map((m) => m.type))),
+    new Set(['BM', 'TBM', 'SSM', 'PSM']),
+  )
+  assert.deepEqual(
+    loaded.instruments.map((i) => i.method),
+    ['digital', 'manual_automatic'],
+  )
+  const [, ...lines] = text.trim().split('\r\n')
+  for (const [i, field] of headings.entries())
+    assert(
+      lines.some((line) => line.slice(1, -1).split('","')[i]?.length),
+      field,
+    )
+  assert.equal(knownDatum(loaded.stations[1].marks[0]), 'ASS')
+  assert.equal(loaded.stations[1].zero, '')
+  assert.equal(usable(loaded.stations[0].marks[3]), false)
+  assert.equal(blockedCount(loaded), 1)
+})
+
+test('dates stay day first in CSV and ISO in JSON, including leap days and older files', async () => {
+  const reg = office({ ...instrument, last_calibration_date: '29/02/2024', last_two_peg_date: '3/1/2026' })
+  assert.deepEqual(reg, office(instrument))
+  assert.match(registerCSV(reg), /"29\/02\/2024","03\/01\/2026"/)
+  const file = backup([], profile(), undefined, reg)[0]
+  assert.deepEqual((await restore(file)).register, reg)
+  for (const date of ['02/29/2024', '29/02/2023', '31/11/2026', '13/03/26', '1/13/2025', '2026-09-31']) {
+    assert.throws(
+      () => office({ ...instrument, last_two_peg_date: date }),
+      /Row 2.*last_two_peg_date.*DD\/MM\/YYYY/,
+    )
+  }
+})
+
 test('one office CSV preserves zeroes, quoted remarks, precision, serial numbers and dates', async () => {
   const description = 'Top of "A", left bank.\r\nBelow the bridge.'
   const rows = [{ ...mark, description, gauge_zero_mAHD: '0', rl_ahd_m: '0.000' }, instrument]
@@ -81,24 +123,27 @@ test('one office CSV preserves zeroes, quoted remarks, precision, serial numbers
       test: '2026-01-03',
     },
   ])
-  assert.deepEqual(parseRegister(registerCSV(register)), register)
+  const { source, ...contents } = register
+  assert.equal(source.file, 'office.csv')
+  assert.ok(Date.parse(source.importedAt))
+  assert.deepEqual(parseRegister(registerCSV(register)), contents)
 })
 
 test('field search uses station number, name and mixed terms, preserving leading zeroes', () => {
   const index = stationIndex(
     office(
       station,
-      { station_number: '800', station_name: 'Wattleglass River at Lantern Bend' },
-      { station_number: '8', station_name: 'Sundial Creek at Paperbark Ford' },
+      { station_number: '800', station_name: 'Five Mile Lake' },
+      { station_number: '8', station_name: 'Eight Mile Creek' },
     ),
   )
-  assert.equal(index.stations.get('0008')?.name, 'Wattleglass Creek at Lantern Bend')
+  assert.equal(index.stations.get('0008')?.name, 'Five Mile Creek')
   assert.deepEqual(
     index.search('  00   cReEk ').map((s) => s.number),
     ['0008'],
   )
   assert.deepEqual(
-    index.search('wattleglass').map((s) => s.number),
+    index.search('five mile').map((s) => s.number),
     ['0008', '800'],
   )
   assert.equal(index.search('8', 1)[0].number, '8')
@@ -340,7 +385,7 @@ test('reject ambiguity, invalid dates, unsupported levels and mixed rows before 
     [{ ...mark, station_number: '' }],
     [{ ...station, mark_type: 'BM' }],
     [mark, { ...mark, mark_name: 'pin 1' }],
-    [station, { ...station, station_name: 'Sundial Creek at Lantern Bend' }],
+    [station, { ...station, station_name: 'Another creek' }],
     [
       { ...station, gauge_zero_mAHD: '0' },
       { ...mark, gauge_zero_mAHD: '1' },
@@ -360,7 +405,7 @@ test('reject ambiguity, invalid dates, unsupported levels and mixed rows before 
     [{ ...mark, rl_lgh_m: '1.00001' }],
     [{ ...mark, rl_lgh_m: 'NaN' }],
     [{ ...instrument, last_two_peg_date: '2026-02-29' }],
-    [{ ...instrument, last_calibration_date: '01/12/2025' }],
+    [{ ...instrument, last_calibration_date: '31/04/2025' }],
     [{ ...instrument, reading_method: 'laser' }],
     [{ ...instrument, serial_number: '' }],
     [{ ...instrument, make: '' }],

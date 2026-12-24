@@ -393,7 +393,8 @@ test('unknown offsets, invalid plate ranges and lost source rows produce no inve
   assert.equal(result.rows[3].error, null)
   assert.equal(result.rows[4].levels.LGH, null)
   assert.equal(result.rows[5].levels.LGH, null)
-  for (const r of result.rows.slice(1, -1)) assert.ok(r.warnings.length)
+  assert.deepEqual(result.rows[2].warnings, []) // The estimate is identified inline.
+  for (const i of [1, 3, 4, 5]) assert.ok(result.rows[i].warnings.length)
 })
 
 test('two-peg rate uses both signed distance imbalances, including a near-B setup', () => {

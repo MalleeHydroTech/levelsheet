@@ -15,7 +15,7 @@ function reveal(input: Element) {
       : box.top < viewportTop + 8
         ? box.top - viewportTop - 8
         : 0
-  if (Math.abs(delta) < 1) return
+  if (Math.abs(delta) < 2) return
   const panel = input.closest<HTMLElement>('.body')
   if (panel) {
     const r = panel.getBoundingClientRect()
@@ -28,7 +28,8 @@ function reveal(input: Element) {
 export function focusReading(el?: HTMLInputElement | null) {
   if (!el?.isConnected) return
   el.focus({ preventScroll: true })
-  if (document.activeElement === el) reveal(el)
+  // On touch devices reveal once, after the viewport has resized.
+  if (document.activeElement === el && !window.matchMedia('(pointer: coarse)').matches) reveal(el)
 }
 
 export function useFieldFocus() {
@@ -47,7 +48,7 @@ export function useFieldFocus() {
       if (!window.matchMedia('(pointer: coarse)').matches) return
       timer = window.setTimeout(() => {
         if (target.isConnected && document.activeElement === target && (vp?.scale ?? 1) === 1) reveal(target)
-      }, 140)
+      }, 200)
     }
     document.addEventListener('focusin', settle)
     vp?.addEventListener('resize', settle)

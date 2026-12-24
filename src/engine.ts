@@ -72,7 +72,6 @@ function staffTarget(row: Row, foot: number, warnings: string[]): Val {
     warnings.push('Enter the CTR offset in mm.')
     return null
   }
-  if (row.offsetKind === 'estimated') warnings.push('CTR uses an estimated offset.')
   return metres(foot - offset / 1000)
 }
 
@@ -161,7 +160,7 @@ function connectDatums(job: Survey, result: SurveyResult, ids: Map<string, numbe
     }
     if (offsets.AHD !== null) offsets.LGH = metres(offsets.AHD - zero)
     else if (offsets.LGH !== null) offsets.AHD = metres(offsets.LGH + zero)
-    else result.warnings.push('Tie a surveyed point to LGH or AHD before using gauge zero.')
+    else result.warnings.push('Connect a surveyed point to GD or AHD before using gauge zero.')
   }
 
   for (const target of ['LGH', 'AHD'] as const) {
@@ -182,9 +181,9 @@ function checkPlate(row: Row, out: ResultRow, limit: Val, closed: boolean) {
   if (mark !== null && out.levels.LGH !== null) {
     out.error = mm(out.levels.LGH - mark)
     if (limit !== null && outside(out.error, limit))
-      out.warnings.push('The surveyed plate error exceeds the adjustment threshold.')
+      out.warnings.push('Plate outside the survey policy limit.')
   } else if (mark !== null && out.levels.LGH === null) {
-    out.warnings.push('A gauge error needs a surveyed level in LGH.')
+    out.warnings.push('Check the plate against a surveyed RL on gauge datum.')
   }
   if (row.adjustment.trim()) {
     if (decimal(row.adjustment) === null) out.warnings.push('Enter gauge movement in mm.')
@@ -233,7 +232,7 @@ export function reduceSurvey(job: Survey): SurveyResult {
       ids.set(r.id, -1)
     } else ids.set(r.id, i)
   })
-  if (!rows[0].verified)
+  if (datum !== 'ASS' && !rows[0].verified)
     result.warnings.push('Opening reference mark unverified. Check its identity and datum.')
 
   for (const [i, row] of rows.entries()) {

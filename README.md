@@ -8,7 +8,16 @@
 
 Book a level run at a gauging station, check the misclose and take a survey report back to the office. LevelSheet runs in your browser on a phone, tablet or laptop. It is free to use and needs no account.
 
-**[Open LevelSheet](https://levelsheet.malleehydrotech.com.au/)** · [Features](docs/LevelSheet-features.pdf) · [Field guide](docs/LevelSheet-field-guide.pdf) · [Worked survey](docs/LevelSheet-walkthrough.pdf)
+**[Open LevelSheet](https://levelsheet.malleehydrotech.com.au/)** · [One-page overview](docs/LevelSheet-overview.pdf) · [Features](docs/LevelSheet-features.pdf)
+
+## Field guides and reports
+
+- [Field guide](docs/LevelSheet-field-guide.pdf) covers the sights, change points and four ways to measure water level.
+- [Walk through a run](docs/LevelSheet-walkthrough.pdf) follows a practice survey from the opening backsight to closure.
+- [Level run report](docs/LevelSheet-example.pdf) shows the observations, calculated levels and gauge plate adjustment.
+- [Two-peg test report](docs/LevelSheet-example-two-peg-test.pdf) shows the readings, distances and collimation error.
+
+The examples use fictional records. In the app, open **Field guide** to try either example without adding it to your field book.
 
 ## At the station
 
@@ -21,13 +30,15 @@ You can also run a two-peg test and save the result with the instrument details.
 
 ### What does a low gauge plate look like?
 
-The top graduation on a 1 to 2 m plate should be at 2.000 m local gauge height. You survey it at 1.985 m. The plate is **15 mm low**. If you raise it, record how far you moved it. A check sight gives you a measured level after the adjustment.
+The top of a 1 to 2 m plate should be at 2.000 m on gauge datum (GD). In the practice run it measures 1.985 m. The plate is **15 mm low**. The crew checks the plate again, closes the loop and raises the plate 15 mm. The survey report keeps both original readings and records the check sight after adjustment.
 
 ## Before you leave coverage
 
 Open LevelSheet online and wait for **Offline ready**. Disconnect and reopen the app on the device you will take into the field.
 
-Surveys stay in this browser on this device. Clearing site data can erase them. Save a JSON backup in a separate, approved location before you clear the browser or change devices.
+Open **Register** to download an example CSV and read the **CSV column guide**. Use DD/MM/YYYY for dates. Check the latest register before you resume a run. A successful closure cannot verify the opening mark.
+
+Surveys stay in this browser on this device. Clearing site data can erase them. In **Settings**, choose **Back up all** to save the field book, register and settings. Store all parts of the backup separately from the device. **Restore backup** keeps any register already on the device. Use **Import JSON** to open an exported survey or load a backup. Version 0.4.0 reads older backups. Keep the originals if you still use 0.3.0.
 
 ## Run the public field trial locally
 

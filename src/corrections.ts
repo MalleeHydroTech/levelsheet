@@ -1,3 +1,4 @@
+import { datumLabel } from './presentation'
 import { clock } from './data'
 import type { Row, Survey } from './model'
 
@@ -37,10 +38,35 @@ export function changedReadings(before: Row, after: Row, rows: Row[]): string {
 export function openingChange(before: Survey, after: Survey) {
   const a = before.rows[0],
     b = after.rows[0]
+  const tie = (j: Survey) => {
+    if (!j.tieId) return 'none'
+    const index = j.rows.findIndex((r) => r.id === j.tieId)
+    return (
+      (index < 0 ? 'missing point' : 'row ' + (index + 1)) +
+      ' ' +
+      j.tieValue +
+      'm' +
+      datumLabel(j.tieDatum) +
+      ' (' +
+      j.tieNote.trim() +
+      ')'
+    )
+  }
+  const zero = (j: Survey) => (j.zero ? j.zero + 'mAHD' : 'unknown')
   return [
+    before.zero !== after.zero ? 'Gauge zero ' + zero(before) + ' to ' + zero(after) : '',
+    tie(before) !== tie(after) ? 'Datum connection ' + tie(before) + ' to ' + tie(after) : '',
+    a.type !== b.type ? 'Opening mark type ' + a.type + ' to ' + b.type : '',
     a.name !== b.name ? 'Opening mark ' + a.name + ' to ' + b.name : '',
     before.opening !== after.opening || before.datum !== after.datum
-      ? 'Opening RL ' + before.opening + 'm' + before.datum + ' to ' + after.opening + 'm' + after.datum
+      ? 'Opening RL ' +
+        before.opening +
+        'm' +
+        datumLabel(before.datum) +
+        ' to ' +
+        after.opening +
+        'm' +
+        datumLabel(after.datum)
       : '',
     changedReadings(a, b, before.rows),
   ]

@@ -169,7 +169,7 @@ export function Orifice() {
           Top of cap
         </Text>
         <Text x={236} y={79} size={16} bold>
-          0.643mLGH
+          0.643mGD
         </Text>
         <path d="M188 129H211L224 157H231" stroke={water} strokeWidth="1.25" fill="none" />
         <Drop x={204} start={96} end={129} />
@@ -183,7 +183,7 @@ export function Orifice() {
           Outlet centre
         </Text>
         <Text x={236} y={175} size={16} bold>
-          0.603mLGH
+          0.603mGD
         </Text>
         <Text x={236} y={193} size={12} colour={grey}>
           Estimated CTR
@@ -282,7 +282,7 @@ export function WaterSight({ wet, sample }: { wet: boolean; sample: boolean }) {
       </Text>
       {wet && (
         <Text x={169} y={156} size={12} colour={grey}>
-          {sample ? 'Foot 1.551mLGH' : 'Staff foot on rock'}
+          {sample ? 'Foot 1.551mGD' : 'Staff foot on rock'}
         </Text>
       )}
     </>
@@ -313,7 +313,7 @@ export function PlateReading({ tape }: { tape: boolean }) {
         {tape ? 'Surveyed contact' : '2.000 m graduation'}
       </Text>
       <Text x={166} y={44} bold size={16}>
-        1.985mLGH
+        1.985mGD
       </Text>
       <Text x={166} y={85} size={13} colour={grey}>
         {tape ? 'Measure vertically' : 'Plate 15 mm low'}
@@ -341,16 +341,16 @@ export function CheckPlate({ repeat }: { repeat: boolean }) {
             2 m graduation
           </Text>
           <Text x={157} y={55} colour={grey}>
-            Before the move
+            First setup
           </Text>
           <Text x={157} y={74} size={16} bold>
-            1.985mLGH
+            1.985mGD
           </Text>
           <Text x={157} y={99} colour={grey}>
-            After the move
+            Second setup
           </Text>
           <Text x={157} y={118} size={16} bold>
-            1.986mLGH
+            1.986mGD
           </Text>
           <Text x={157} y={149} size={16} colour={water} bold>
             Difference +1 mm
@@ -362,13 +362,13 @@ export function CheckPlate({ repeat }: { repeat: boolean }) {
             Target
           </Text>
           <Text x={157} y={40} size={16} bold>
-            2.000mLGH
+            2.000mGD
           </Text>
           <Text x={157} y={69} colour={ochre} bold>
             2 m graduation
           </Text>
           <Text x={157} y={89} size={16} bold>
-            1.985mLGH
+            1.985mGD
           </Text>
           <Text x={157} y={123} size={19} bold colour={water}>
             15 mm low
@@ -406,7 +406,7 @@ export function Move({ first }: { first: boolean }) {
           1.425 m
         </Text>
         <Text x={304} y={160} align="end" bold>
-          BM1 3.500mLGH
+          BM1 3.500mGD
         </Text>
       </>
     )
@@ -515,7 +515,7 @@ export function ClosingSight() {
         Opening RL
       </Text>
       <Text x={91} y={92} size={15} bold>
-        3.500mLGH
+        3.500mGD
       </Text>
       <Text x={91} y={117} colour={water} bold>
         1 mm high
@@ -524,7 +524,7 @@ export function ClosingSight() {
         BM1
       </Text>
       <Text x={306} y={160} align="end" bold>
-        Closing RL 3.501mLGH
+        Closing RL 3.501mGD
       </Text>
     </>
   )

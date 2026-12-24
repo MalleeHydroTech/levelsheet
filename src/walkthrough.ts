@@ -74,7 +74,7 @@ export const lesson = [
     row: 6,
     sight: 'fs',
     action:
-      'Return the staff to the same brass pin. Take the closing foresight. Compare the misclose with the 4 mm limit. Keep the original readings.',
+      'Take the closing foresight on the same brass pin. The misclose is within the 4 mm limit. After closure, the crew raised the plate 15 mm. A check sight of 2.563 m from setup 2 gave 2.000mGD.',
   },
 ] as const satisfies ReadonlyArray<Step>
 
@@ -96,9 +96,7 @@ export function workedStep(full: Survey, step: Step) {
             ? 'Estimated CTR'
             : 'Reduced level'
   const value =
-    step.kind === 'return'
-      ? mm(s.misclose)
-      : fmt(step.sight === 'bs' ? latest.hi : latest.levels.LGH) + 'mLGH'
+    step.kind === 'return' ? mm(s.misclose) : fmt(step.sight === 'bs' ? latest.hi : latest.levels.LGH) + 'mGD'
   const reading = current[step.sight] + ' m'
   const sight = sights[step.sight]
   return { rows, s, result, value, sight, reading }

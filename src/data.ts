@@ -1,4 +1,7 @@
 import { z } from 'zod'
+import { datumLabel, gaugeName, plateAction } from './presentation'
+import { savedRegister } from './registerBackup'
+import { officeDate } from './dates'
 import type { Register } from './register'
 import type { Job, Profile, Row, Policy, Val, Datum, Point } from './model'
 import { decimal, reduceSurvey, reduceTest, usesReference } from './engine'
@@ -23,9 +26,7 @@ export const clock = (zone: string, at = Date.now()) => new Date(at + zones[zone
 export const hhmm = (zone: string) => clock(zone).slice(11, 16)
 export const when = (date: string) => {
   const v = new Date(date + 'T12:00:00')
-  return isNaN(v.getTime())
-    ? 'Undated'
-    : v.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })
+  return isNaN(v.getTime()) ? 'Undated' : officeDate(date)
 }
 export const name = (job: Job) =>
   job.kind === 'survey'
@@ -37,7 +38,7 @@ export const fmt = (n: Val | undefined, d?: number) =>
     : n.toFixed(d ?? (Math.abs(n * 1000 - Math.round(n * 1000)) > 0.000001 ? 4 : 3))
 export const mm = (n: Val, signed = true) =>
   n == null ? '' : (signed && n > 0 ? '+' : '') + Number(n.toFixed(3)) + ' mm'
-export const metre = (n: Val, d: Datum) => (n == null ? '' : fmt(n) + 'm' + d)
+export const metre = (n: Val, d: Datum) => (n == null ? '' : fmt(n) + 'm' + datumLabel(d))
 export const points: Record<Point, string> = {
   SG: 'Staff gauge',
   BM: 'Benchmark',
@@ -50,7 +51,7 @@ export const points: Record<Point, string> = {
   TMP: 'Temporary point',
   OTH: 'Other',
 }
-export const datums = { LGH: 'Local gauge height', AHD: 'Australian Height Datum', ASS: 'Assumed datum' }
+export const datums = { LGH: 'GD · Gauge datum', AHD: 'Australian Height Datum', ASS: 'Assumed datum' }
 export function profile(): Profile {
   const offset = Intl.DateTimeFormat().resolvedOptions().timeZone
   return {
@@ -166,15 +167,15 @@ export function example(kind: Job['kind']): Job {
     description: 'Top of brass pin on the concrete apron, 2 m upstream of the hut.',
   })
   const b = row({
-    name: 'Upper plate',
+    name: '',
     is: '2.940',
     low: '1',
     high: '2',
     mark: '2',
-    description: '2 m graduation on the left bank.',
+    description: 'Left bank.',
   })
   Object.assign(j, {
-    station: '000901',
+    station: '123456',
     site: 'Wattleglass Creek at Lantern Bend',
     opening: '3.500',
     zero: '72.000',
@@ -182,16 +183,20 @@ export function example(kind: Job['kind']): Job {
     loggerTime: '10:42',
     rows: [
       a,
-      b,
+      {
+        ...b,
+        adjustment: '15',
+        actionNote: 'Plate adjusted after closure. Check sight from setup 2 read 2.563 m.',
+      },
       row({
         role: 'change',
         type: 'TMP',
         name: 'Post cap',
-        description: 'Near corner of steel cap above upper plate.',
+        description: 'Near edge of the steel cap above the 1-2 m SG.',
         fs: '2.100',
         bs: '1.738',
       }),
-      row({ ...b, id: uid(), is: '2.577', repeat: b.id }),
+      row({ ...b, id: uid(), is: '2.577', repeat: b.id, description: 'Same folded ear before adjustment.' }),
       row({
         type: 'WL',
         name: 'Water surface',
@@ -217,6 +222,7 @@ export function example(kind: Job['kind']): Job {
 export function rowName(r: Row) {
   return (
     r.name.trim() ||
+    gaugeName(r) ||
     (r.type === 'SG' && r.mark !== ''
       ? r.mark + ' m graduation'
       : r.type === 'CTR' && r.device
@@ -364,6 +370,7 @@ const reading = z.object({
   mark: str,
   step: str,
   stacked: z.boolean(),
+  leftInPlace: z.boolean().optional(),
   adjustment: str,
   actionNote: str,
   method: z.enum(['surface', 'staff', 'gauge', 'tape']),
@@ -378,6 +385,8 @@ const reading = z.object({
 const survey = base.extend({
   kind: z.literal('survey'),
   datum,
+  registeredOpening: z.boolean().optional(),
+  openingCheck: str.optional(),
   opening: str,
   zero: str,
   tieId: str,
@@ -398,7 +407,8 @@ const test = base.extend({
 const jobSchema = z.discriminatedUnion('kind', [survey, test])
 const envelope = z.object({
   format: z.literal('LevelSheet'),
-  version: z.literal(1),
+  version: z.union([z.literal(1), z.literal(2)]),
+  register: savedRegister.optional(),
   jobs: z.array(z.unknown()).max(maxJobs),
   prefs: prefs.optional(),
 })
@@ -421,6 +431,7 @@ function checkJob(j: Job) {
   j.rows.forEach((r, i) => {
     if (seen.has(r.id) || (r.repeat && !seen.has(r.repeat)) || (r.ref && !seen.has(r.ref))) invalid()
     if ((i && r.role === 'start') || (r.role === 'close' && i !== j.rows.length - 1)) invalid()
+    if (r.leftInPlace && (r.type !== 'SG' || r.adjustment !== '')) invalid()
     const derived = usesReference(r)
     if (r.type === 'WL' && !derived && r.ref) invalid()
     if (r.type === 'WL' && (!r.time || s.rows[i].levels[j.datum] === null)) invalid()
@@ -431,14 +442,18 @@ function checkJob(j: Job) {
   })
 }
 
-// Split large books at job boundaries. Every part is a complete version 1
+// Split large books at job boundaries. Every part is a complete version 2
 // backup, including its settings. Never claim that an unreadable copy is safe.
-export function backup(jobs: Job[], settings?: Profile, limit = maxBytes) {
+export function backup(jobs: Job[], settings?: Profile, limit = maxBytes, register?: Register) {
   const exportedAt = new Date().toISOString()
   const header =
     JSON.stringify({
       format: 'LevelSheet',
-      version: 1,
+      version: 2,
+      register:
+        register && (register.stations.length || register.instruments.length)
+          ? savedRegister.parse(register)
+          : undefined,
       exportedAt,
       prefs: settings && prefs.parse(settings),
     }).slice(0, -1) + ',"jobs":['
@@ -481,11 +496,15 @@ export function backup(jobs: Job[], settings?: Profile, limit = maxBytes) {
 export async function restore(file: File) {
   if (file.size > maxBytes) throw new BackupError('Choose a LevelSheet JSON file up to 32 MB.')
   const raw = JSON.parse(await file.text())
-  if (raw?.format === 'LevelSheet' && typeof raw.version === 'number' && raw.version > 1)
-    throw new BackupError('This backup uses a newer format. Open it in the version of LevelSheet that made it or a later version.')
+  if (raw?.format === 'LevelSheet' && typeof raw.version === 'number' && raw.version > 2)
+    throw new BackupError(
+      'This backup uses a newer format. Open it in the version of LevelSheet that made it or a later version.',
+    )
   // Reject oversized collections before asking the schema to produce errors for each item.
   if (!Array.isArray(raw?.jobs) || raw.jobs.length > maxJobs)
     throw new BackupError('Check the number of records and readings in the file.')
+  if (raw?.version === 1 && raw.register !== undefined)
+    throw new BackupError('Check the register and backup version.')
   const body = envelope.parse(raw)
   const jobs = body.jobs.map((value) => {
     const j = value as Job
@@ -555,7 +574,7 @@ export function planImport(existing: Job[], incoming: ImportJob[]) {
 }
 export function csv(j: Job) {
   const lines: unknown[][] = [
-    ['LevelSheet', j.kind, j.date, j.zone, j.practice ? 'Practice' : ''],
+    ['LevelSheet', j.kind, when(j.date), j.zone, j.practice ? 'Practice' : ''],
     ['Station', j.station, j.site],
     ['Observer', j.observer, j.organisation],
     ['Instrument', j.instrument, j.serial],
@@ -565,6 +584,7 @@ export function csv(j: Job) {
   if (j.kind === 'survey') {
     const s = reduceSurvey(j)
     lines.push(
+      ...(j.openingCheck ? [['Register check', j.openingCheck]] : []),
       ['Reference', j.datum, j.opening, 'Gauge zero mAHD', j.zero],
       ['Tie', j.tieId, j.tieDatum, j.tieValue, j.tieNote],
       ['Logger', j.logger, j.loggerDatum, j.loggerTime],
@@ -603,6 +623,7 @@ export function csv(j: Job) {
         'Contact RL m',
         'Contact datum',
         'Reading corrections',
+        'Plate action',
       ],
     )
     j.rows.forEach((r, i) => {
@@ -641,6 +662,7 @@ export function csv(j: Job) {
         a.contact[j.datum],
         j.datum,
         r.correctionLog ?? '',
+        plateAction(r),
       ])
     })
   } else {

@@ -13,7 +13,7 @@ const examples = {
     direction:
       'From a safe position, hold the levelling staff plumb with its foot at the water surface. Enter the level sight only.',
     steps: [
-      ['Height of instrument', '3.551mLGH'],
+      ['Height of instrument', '3.551mGD'],
       ['Less the level sight', '1.875 m'],
     ],
   },
@@ -21,9 +21,9 @@ const examples = {
     direction:
       'Work from a safe position. Rest the staff on a firm point under water. Hold it plumb. Take the level sight. Read the waterline up from the foot before you move the staff.',
     steps: [
-      ['Height of instrument', '3.551mLGH'],
+      ['Height of instrument', '3.551mGD'],
       ['Less the level sight', '2.000 m'],
-      ['RL at the staff foot', '1.551mLGH'],
+      ['RL at the staff foot', '1.551mGD'],
       ['Plus water above the foot', '0.125 m'],
     ],
   },
@@ -39,7 +39,7 @@ const examples = {
     direction:
       'Select a point you surveyed in this run. Measure straight down from the same staff contact to the water. Enter the drop as a positive distance.',
     steps: [
-      ['RL at the contact', '1.985mLGH'],
+      ['RL at the contact', '1.985mGD'],
       ['Less the tape drop', '0.309 m'],
     ],
   },
@@ -75,7 +75,7 @@ export function WaterExample({ method }: { method?: Row['method'] }) {
           ))}
           <div>
             <dt>Water level</dt>
-            <dd>1.676mLGH</dd>
+            <dd>1.676mGD</dd>
           </div>
         </dl>
       </figure>

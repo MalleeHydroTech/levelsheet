@@ -6,23 +6,28 @@ import { Disclosure } from './controls'
 const releases = [
   [
     version,
-    '22 Dec 2026',
+    '24/12/2026',
+    'Review the run before you leave the station. Record a plate adjustment or leave the plate in place. Gauge datum now appears as GD. Open Register for the CSV column guide. Back up and restore your field book in Settings.',
+  ],
+  [
+    '0.3.0',
+    '22/12/2026',
     'The field book shows only your saved records. Open the Field guide for examples and the illustrated walkthrough. Choose where the staff rests for water level sights. View local gauge height alongside AHD when the datum connection is known.',
   ],
   [
     '0.2.4',
-    '18 Dec 2026',
+    '18/12/2026',
     'Register updates keep withdrawn marks flagged. The practice records use fictional stations and instruments.',
   ],
   [
     '0.2.3',
-    '13 Dec 2026',
+    '13/12/2026',
     'Distinct sounds confirm actions such as saving a reading. Turn them off in Settings.',
   ],
-  ['0.2.2', '13 Dec 2026', 'Added the river illustration and optional button sounds.'],
-  ['0.2.1', '13 Dec 2026', 'Updated the instrument and tripod on the home screen.'],
-  ['0.2.0', '13 Dec 2026', 'Added the station, mark and instrument register, CSV import and manual updates.'],
-  ['0.1.0', '13 Dec 2026', 'First field trial with offline level runs, two-peg tests and reports.'],
+  ['0.2.2', '13/12/2026', 'Added the river illustration and optional button sounds.'],
+  ['0.2.1', '13/12/2026', 'Updated the instrument and tripod on the home screen.'],
+  ['0.2.0', '13/12/2026', 'Added the station, mark and instrument register, CSV import and manual updates.'],
+  ['0.1.0', '13/12/2026', 'First field trial with offline level runs, two-peg tests and reports.'],
 ]
 
 // Browser update() can finish before the new worker has cached every file.
@@ -126,11 +131,11 @@ export function Updates({ unsaved = false }: { unsaved?: boolean }) {
   }
   return (
     <div>
-      <div className="line">
+      <div className="line update-line">
         <small>LevelSheet {version}</small>
         <button
           type="button"
-          className="minor push"
+          className="secondary compact push"
           onClick={update}
           disabled={busy || (!!candidate && unsaved)}
         >
@@ -138,7 +143,9 @@ export function Updates({ unsaved = false }: { unsaved?: boolean }) {
           {candidate ? 'Update now' : 'Check for updates'}
         </button>
       </div>
-      <small role="status">{candidate && unsaved ? 'Save your settings before you update.' : notice}</small>
+      <small className="update-status" role="status">
+        {candidate && unsaved ? 'Save your settings before you update.' : notice}
+      </small>
       <Disclosure title="Version history">
         {releases.map(([number, date, summary]) => (
           <div key={number}>

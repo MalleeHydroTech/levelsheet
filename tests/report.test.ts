@@ -1,3 +1,4 @@
+import { example } from '../src/data'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -11,13 +12,13 @@ const base = {
   modified: '',
   date: '2026-12-13',
   station: '000481',
-  site: 'Sundial Creek at Paperbark Ford',
-  observer: 'Équipe DEMO',
+  site: 'Riverbend at the old pump station',
+  observer: 'Renée Wallace',
   zone: 'AEDT',
-  organisation: 'Example water authority',
+  organisation: 'Riverbend Water',
   logo: '',
   instrument: 'Sokkia SDL50',
-  serial: 'DEMO-002',
+  serial: '067480',
   done: true,
   policy: {
     rule: 'workbook' as const,
@@ -85,7 +86,7 @@ function survey(): Survey {
         time: '09:10',
         description: 'Pin in the concrete apron.',
       }),
-      point('b', 'Upper plate', {
+      point('b', 'Top of 1-2 m SG', {
         type: 'SG',
         is: '1.2460',
         time: '09:18',
@@ -190,20 +191,20 @@ test('ordinary field record is two A4 pages with local artwork, tabular fonts an
   const simple = (await render(j, 'uncached', false)).pdf
   const report = pageText(simple, 0)
   const sheet = pageText(simple, 1)
-  assert.match(report, /Level run +Station 000481 +13 December 2026 +AEDT Sundial Creek at Paperbark Ford/)
+  assert.match(report, /Level run +Station 000481 +13\/12\/2026 +AEDT Riverbend at the old pump station/)
   assert.match(report, /local gauge datum.*Australian Height Datum/)
-  assert.match(report, /RL \(mLGH\) RL \(mAHD\)/)
+  assert.match(report, /RL \(mGD\) RL \(mAHD\)/)
   assert.match(report, /Mark and datum .*Verified/)
   assert.match(report, /No\. Type Point Time/)
   assert.match(report, /Graduation 2\.000 m/)
   assert.match(report, /WL River 09:46 1\.5340 71\.5340 Gauge reading 1\.530 m on row 2/)
-  assert.doesNotMatch(report, /Gauge reading 1\.530mLGH/)
+  assert.doesNotMatch(report, /Gauge reading 1\.530mGD/)
   assert.match(sheet, /Survey policy/)
   assert.match(report, /Pass/)
   assert.match(report, /-1 mm/)
   assert.match(report, /2\.0040/)
   assert.match(report, /Lowered 4 mm/)
-  assert.match(report, /Estimated RL after movement 2\.0000mLGH, 72\.0000mAHD/)
+  assert.match(report, /Estimated RL after movement 2\.0000mGD, 72\.0000mAHD/)
   assert.match(report, /1\.5340/)
   assert.match(report, /09:47/)
   assert.match(report, /Logger minus survey -7 mm/)
@@ -261,7 +262,7 @@ test('feature sheet example reports one measured graduation and the calculated l
     })
     const report = pageText((await render(j, 'stack-' + step, false)).pdf, 0)
     assert.match(report, /Plate length (?:0\.5|1) m/)
-    assert.match(report, /Calculated stack limits -0\.0150? to 1\.9850?mLGH/)
+    assert.match(report, /Calculated stack limits -0\.0150? to 1\.9850?mGD/)
   }
 })
 
@@ -307,7 +308,7 @@ test('a draft or unsupported datum connection cannot imply surveyed AHD', async 
   assert.match(r, /Draft/)
   assert.match(r, /Incomplete/)
   assert.match(r, /mASS/)
-  assert.match(r, /Mark and datum .*Unverified/)
+  assert.match(r, /Mark and datum .*Assumed datum/)
   assert.doesNotMatch(r, /mAHD|Pass|NaN|undefined/)
 })
 
@@ -359,7 +360,7 @@ function waterCase(): Survey {
       bs: '1.0000',
       description: 'Top of the brass pin in the concrete apron at the upstream end of the shelter.',
     }),
-    point('sg', 'Upper plate', {
+    point('sg', 'Top of 1-2 m SG', {
       type: 'SG',
       mark: '2.000',
       is: '1.5510',
@@ -422,8 +423,8 @@ test('survey with no gauge zero keeps AHD only, including a tape drop from the o
   Object.assign(j.rows[2], { method: 'tape', is: '', water: '0.324', ref: 'sg' })
   const sample = (await render(j, 'tape', false)).pdf
   const text = pageText(sample, 0) + pageText(sample, 1)
-  assert.doesNotMatch(text, /mLGH|local gauge datum|Gauge zero/)
-  assert.match(text, /A gauge error needs a surveyed level in LGH/)
+  assert.doesNotMatch(text, /mGD|local gauge datum|Gauge zero/)
+  assert.match(text, /Check the plate against a surveyed RL on gauge datum/)
   assert.match(text, /Tape drop Row 2 contact 74\.0000 - 0\.324 73\.6760/)
   j.datum = 'LGH'
   j.opening = '2.5510'
@@ -465,7 +466,7 @@ test('inconsistent reference data withholds the derived datum even if closure pa
   const { pdf } = await render(j, 'conflict', false)
   const text = pageText(pdf, 0) + pageText(pdf, 1)
   assert.match(text, /The datum tie conflicts with gauge zero/)
-  assert.doesNotMatch(text, /RL \(mLGH\)|Calculation \(mLGH\)|1\.6760/)
+  assert.doesNotMatch(text, /RL \(mGD\)|Calculation \(mGD\)|1\.6760/)
   assert.match(text, /Calculation \(mAHD\)/)
   assert.match(text, /Foot 73\.5510 \+ 0\.125 73\.6760/)
 })
@@ -501,4 +502,40 @@ test('long station names and notes survive page breaks and keep the full field s
   assert.equal(text.match(/24 m marker post/g)?.length, 2)
   assert.match(text, /Waterline on staff Foot 1\.5510 \+ 0\.125/)
   assert.match(text, /Continued/)
+})
+
+test('review and printed record keep one action, the offset basis and the original water sight', async () => {
+  const j = example('survey') as Survey
+  const page = async (label: string) => {
+    const { pdf } = await render(j, label, false)
+    assert.equal(pdf.getPageCount(), 2)
+    return [pageText(pdf, 0), pageText(pdf, 1)]
+  }
+  const [adjusted, original] = await page('adjusted')
+  assert.match(adjusted, /Raised 15 mm/)
+  assert.match(adjusted, /Plate adjusted after closure/)
+  assert.match(adjusted, /2\.563 m/)
+  assert.match(original, /2\.940/)
+  assert.match(original, /2\.577/)
+  assert.doesNotMatch(adjusted, /No adjustment made|No action recorded/)
+  j.rows[1].adjustment = ''
+  j.rows[1].actionNote = ''
+  const [pending] = await page('review')
+  assert.match(pending, /No action recorded for row 2\./)
+  assert.doesNotMatch(pending, /No action recorded for rows/)
+  j.rows[1].leftInPlace = true
+  j.rows[1].actionNote = 'The lower clamp has seized.'
+  const [results, readings] = await page('reviewed')
+  assert.match(results, /15 mm low. No adjustment made. The lower clamp has seized./)
+  assert.doesNotMatch(results, /No action recorded|Estimated RL after movement|Raised|Lowered|mLGH/)
+  assert.match(results, /Staff contact 0.643mGD. Estimated offset 40 mm below contact/)
+  assert.match(results, /1.631 73.631/)
+  assert.match(results, /0.603 72.603/)
+  assert.match(readings, /1.551 73.551/)
+  assert.match(readings, /0.643 72.643/)
+  j.openingCheck = 'BM1 has been withdrawn. Do not use this mark.'
+  const [withdrawal] = await page('withdrawn')
+  assert.match(withdrawal, /Check register/)
+  assert.match(withdrawal, /BM1 has been withdrawn/)
+  assert.match(withdrawal, /Pass.*\+1 mm/)
 })

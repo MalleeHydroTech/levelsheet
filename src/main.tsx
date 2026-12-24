@@ -49,7 +49,7 @@ import {
   nextTest,
   type State,
 } from './data'
-import { Field, Icon, Panel, Status, haptic } from './controls'
+import { Field, Icon, Panel, Status, Tick, haptic } from './controls'
 import { useButtonSounds } from './sounds'
 import { JobDetails, TestView, Settings } from './forms'
 import { Guide } from './Guide'
@@ -58,6 +58,7 @@ import { Land } from './land'
 import { RegisterPanel, exportRegister } from './RegisterPanel'
 import {
   emptyRegister,
+  openingWarning,
   fromFile,
   reviewRegister,
   RegisterError,
@@ -67,6 +68,7 @@ import {
 import './style.css'
 import './field-entry.css'
 import './guide.css'
+import './review.css'
 import { useFieldFocus } from './fieldFocus'
 
 type View =
@@ -108,6 +110,9 @@ function App() {
   const [fileError, setFileError] = useState('')
   const [preview, setPreview] = useState<RegisterReview | null>(null)
   const register = book.register ?? emptyRegister
+  const hasRegister = Boolean(register.stations.length || register.instruments.length)
+  const [includeSettings, setIncludeSettings] = useState(false)
+  const [includeRegister, setIncludeRegister] = useState(false)
   const file = useRef<HTMLInputElement>(null),
     timer = useRef(0),
     lock = useRef(false),
@@ -195,7 +200,16 @@ function App() {
       })
       .finally(() => wrote((v) => v - 1))
   }
+  // Only compare an active run with today's register. Keep the check made
+  // at closure on completed records, including a record opened on another device.
+  function checked(job: Job, reg = register): Job {
+    if (job.kind !== 'survey') return job
+    const warning = openingWarning(job, reg)
+    return { ...job, openingCheck: warning || undefined }
+  }
   function save(job: Job, msg?: string, registry?: Register) {
+    if (job.kind === 'survey' && (!job.done || !j?.done)) job = checked(job, registry)
+
     const next = { ...job, modified: new Date().toISOString() }
     if (demo) {
       play(next)
@@ -250,7 +264,14 @@ function App() {
   }
   function saveBackup(only?: Job) {
     try {
-      const files = only ? backup([only]) : backup(jobs, prefs)
+      const files = only
+        ? backup([only.done ? only : checked(only)])
+        : backup(
+            jobs.map((job) => (job.done ? job : checked(job))),
+            prefs,
+            undefined,
+            register,
+          )
       if (files.length > 1) {
         setParts(files)
         open('parts')
@@ -272,20 +293,28 @@ function App() {
   const back = () => saveBackup()
   async function load(f: File) {
     try {
-      if (/\.csv$/i.test(f.name) || f.type === 'text/csv') {
+      if (modal === 'register') {
+        if (/\.json$/i.test(f.name))
+          throw new RegisterError('Open the field book and select Import JSON for a survey or backup.')
         const office = await fromFile(f)
         setPreview(reviewRegister(current.current.register ?? emptyRegister, office))
         open('review')
         return
       }
+      if (/\.csv$/i.test(f.name) || f.type === 'text/csv')
+        throw new RegisterError('To load a register, open Register and select Import CSV.')
       const v = await restore(f)
+      if (modal === 'settings' && !v.prefs)
+        throw new BackupError('This file contains a survey. Select Import JSON in the field book.')
+      setIncludeSettings(book.revision === 0 && !jobs.length && !hasRegister && !!v.prefs)
+      setIncludeRegister(!hasRegister && !!v.register)
       inbox(v)
       open('restore')
     } catch (error) {
       setFileError(
         error instanceof BackupError || error instanceof RegisterError
           ? error.message
-          : 'Choose a LevelSheet register CSV or a JSON backup up to 32 MB.',
+          : 'Choose a LevelSheet JSON record or backup up to 32 MB.',
       )
       open('fileError')
     }
@@ -296,7 +325,7 @@ function App() {
     skipped,
   } = useMemo(() => planImport(jobs, incoming?.jobs ?? []), [jobs, incoming])
   const visible = jobs.filter((t) =>
-    [t.site, t.station, t.serial, t.instrument, t.date, t.observer, label(t)]
+    [t.site, t.station, t.serial, t.instrument, t.date, when(t.date), t.observer, label(t)]
       .join(' ')
       .toLowerCase()
       .includes(filter.toLowerCase().trim()),
@@ -479,9 +508,13 @@ function App() {
                       {search ? <X /> : <Search />}
                     </Icon>
                   )}
-                  <button className="import" onClick={() => file.current?.click()}>
+                  <button
+                    className="import"
+                    onClick={() => file.current?.click()}
+                    title="Import a survey or restore a backup"
+                  >
                     <ArrowUpFromLine size={17} />
-                    Import
+                    Import JSON
                   </button>
                 </div>
               </div>
@@ -496,7 +529,7 @@ function App() {
                 />
               )}
               {jobs.length === 0 ? (
-                <p className="bookhelp">No saved records.</p>
+                <p className="bookhelp">No saved records. Import a survey or backup.</p>
               ) : (
                 <>
                   <div className="local-records">
@@ -533,12 +566,6 @@ function App() {
                 <HardDrive />
                 {problem ? 'Not saved' : writes ? 'Saving' : ready ? 'Offline ready' : 'On this device'}
               </span>
-              {!!jobs.length && (
-                <button className="textaction" onClick={back}>
-                  <Download />
-                  Back up
-                </button>
-              )}
             </div>
           </>
         )}
@@ -547,7 +574,7 @@ function App() {
         ref={file}
         hidden
         type="file"
-        accept=".csv,text/csv,.json,application/json"
+        accept={modal === 'register' ? '.csv,text/csv' : '.json,application/json'}
         onChange={(e) => {
           const f = e.target.files?.[0]
           if (f) load(f)
@@ -570,11 +597,7 @@ function App() {
       {modal === 'settings' && (
         <Settings
           allowUpdates={!j && !problem && !writes && !working}
-          backupRegister={
-            register.stations.length || register.instruments.length
-              ? () => exportRegister(register)
-              : undefined
-          }
+          restoreBackup={!j && !problem && !writes && !working ? () => file.current?.click() : undefined}
           close={close}
           prefs={prefs}
           save={(p) => {
@@ -603,7 +626,18 @@ function App() {
           save={(v, reg) => {
             const changed = modal === 'new' && !v.practice && reg !== register
             save(
-              v,
+              v.kind === 'survey' &&
+                v.done &&
+                j?.kind === 'survey' &&
+                (j.station !== v.station ||
+                  j.site !== v.site ||
+                  j.rows[0].name !== v.rows[0].name ||
+                  j.rows[0].type !== v.rows[0].type ||
+                  j.datum !== v.datum ||
+                  j.opening !== v.opening ||
+                  j.zero !== v.zero)
+                ? checked(v, reg)
+                : v,
               modal === 'new' ? (changed ? 'Register updated' : undefined) : 'Details saved',
               changed ? reg : undefined,
             )
@@ -662,7 +696,12 @@ function App() {
         <Panel title="Export" close={close}>
           <h3>{name(j)}</h3>
           <Status v={result(j).verdict} />
-          <button className="option" data-sound="pdf" disabled={working} onClick={() => exportPDF(j)}>
+          <button
+            className="option"
+            data-sound="pdf"
+            disabled={working}
+            onClick={() => exportPDF(j.done ? j : checked(j))}
+          >
             <FileText />
             {working ? 'Preparing report…' : 'PDF report'}
             <Download />
@@ -670,7 +709,7 @@ function App() {
           <button
             className="option"
             onClick={() => {
-              csv(j)
+              csv(j.done ? j : checked(j))
               close()
             }}
           >
@@ -684,8 +723,8 @@ function App() {
             <Download />
           </button>
           <p className="hint">
-            Save the JSON file outside this browser. Use this version to restore it. Earlier versions can omit
-            corrections.
+            Save this record outside the browser. Restore it in LevelSheet 0.4.0 or later. Use Back up all to
+            include settings and the register.
             {j.kind === 'survey' &&
               j.rows.some((r) => r.method === 'surface') &&
               ' LevelSheet 0.2.4 cannot import a direct surface sight.'}
@@ -710,9 +749,10 @@ function App() {
         </Panel>
       )}
       {modal === 'restore' && incoming && (
-        <Panel title="Import records" close={close}>
+        <Panel title={incoming.prefs ? 'Restore backup' : 'Import records'} close={close}>
           <p>
-            {unique.length} to import. {skipped} identical records will be skipped.
+            {unique.length} to add. {skipped} identical records will be skipped. Your existing records stay on
+            this device.
           </p>
           {!!copies && (
             <p>
@@ -726,25 +766,55 @@ function App() {
               {isRecovery(t) ? ' · Recovered copy' : ''}
             </div>
           ))}
-          {jobs.length === 0 && incoming.prefs && (
-            <p>The backup includes your organisation settings. These will replace this device’s settings.</p>
+          {incoming.register &&
+            (hasRegister ? (
+              <p>
+                LevelSheet keeps the register on this device, including withdrawn marks. Check the latest
+                office CSV before you resume a survey.
+              </p>
+            ) : (
+              <>
+                <Tick
+                  label="Restore station and instrument register"
+                  checked={includeRegister}
+                  on={setIncludeRegister}
+                />
+                <p className="hint">
+                  {incoming.register.stations.length} stations and {incoming.register.instruments.length}{' '}
+                  instruments. Check for withdrawn marks before use.
+                </p>
+              </>
+            ))}
+          {incoming.prefs && (
+            <Tick
+              label="Replace settings with the backup settings"
+              checked={includeSettings}
+              on={setIncludeSettings}
+            />
           )}
           <button
             className="primary"
-            disabled={!unique.length && !(jobs.length === 0 && incoming.prefs)}
+            disabled={
+              !unique.length &&
+              !(includeSettings && incoming.prefs) &&
+              !(includeRegister && !hasRegister && incoming.register)
+            }
             onClick={() => {
               commit(
                 {
                   jobs: [...unique, ...jobs],
-                  prefs: jobs.length === 0 && incoming.prefs ? incoming.prefs : prefs,
+                  prefs: includeSettings && incoming.prefs ? incoming.prefs : prefs,
+                  ...(includeRegister && !hasRegister && incoming.register
+                    ? { register: incoming.register }
+                    : {}),
                 },
-                'Backup imported',
+                incoming.prefs ? 'Backup restored' : 'Record imported',
               )
               close()
               inbox(null)
             }}
           >
-            Import
+            {incoming.prefs ? 'Restore' : 'Import'}
           </button>
         </Panel>
       )}

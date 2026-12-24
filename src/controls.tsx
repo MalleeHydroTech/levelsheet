@@ -142,7 +142,7 @@ export function Tick({ label, checked, on }: { label: string; checked: boolean; 
     </label>
   )
 }
-export function Notes({ label, value, on, hint }: BaseField & { hint?: string }) {
+export function Notes({ label, value, on, hint, rows = 2 }: BaseField & { hint?: string; rows?: number }) {
   const current = useRef({ value, on })
   current.current = { value, on }
   const live = useRef<any>(null),
@@ -202,7 +202,8 @@ export function Notes({ label, value, on, hint }: BaseField & { hint?: string })
       <label>
         {label}
         <textarea
-          rows={2}
+          aria-label={label}
+          rows={rows}
           maxLength={6000}
           value={value}
           placeholder={hint}

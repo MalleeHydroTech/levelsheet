@@ -66,7 +66,7 @@ test('the four illustrated methods agree with the levelling engine before and af
       const sample = job.rows[i],
         rl = result.rows[i].levels
       const fig = renderToStaticMarkup(createElement(WaterExample, { method: sample.method }))
-      for (const v of [sample.water, sample.is, fmt(rl.LGH) + 'mLGH'].filter(Boolean))
+      for (const v of [sample.water, sample.is, fmt(rl.LGH) + 'mGD'].filter(Boolean))
         assert.ok(fig.includes(v), sample.method + ' missing ' + v)
       assert.equal(rl.LGH, 1.676)
       assert.equal(rl.AHD, 73.676)

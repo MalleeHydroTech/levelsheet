@@ -1,12 +1,12 @@
 import { correctionLog, openingChange } from './corrections'
 import { useState } from 'react'
 import { StationFields } from './RegisterPanel'
-import { applyMark, equipmentName, key, markTypes, remember, type Register } from './register'
+import { openingWarning, applyMark, equipmentName, key, markTypes, remember, type Register } from './register'
 import { InspectArt } from './Illustrations'
 import { Updates } from './Updates'
 import { playTap, useButtonSounds } from './sounds'
 import { cn } from './ui/utils'
-import { ArrowRight, FileDown, Check, Maximize2 } from 'lucide-react'
+import { ArrowRight, FileDown, FileUp, Check, Maximize2 } from 'lucide-react'
 import type { Job, Profile, Survey, PegTest, Datum, Shot } from './model'
 import { datums, zones, when, rowName, hhmm, fmt, mm, nextTest } from './data'
 import { reduceTest } from './engine'
@@ -68,6 +68,7 @@ export function JobDetails({
   const station =
     run && j.station ? register.stations.find((s) => key(s.number) === key(j.station)) : undefined
   const registeredMark = station?.marks.find((m) => key(m.name) === key(r?.name ?? ''))
+  const warning = run ? (!isNew && j.done && !changed ? j.openingCheck : openingWarning(j, register)) : ''
   const selectedGear = gear && key(equipmentName(gear)) === key(j.instrument) ? gear : undefined
   const last = tests.find(
     (t) =>
@@ -117,14 +118,38 @@ export function JobDetails({
     if (j.kind === 'test' && j.mode === 'stadia' && (!valid(j.factor) || Number(j.factor) <= 0))
       return warn('Enter a positive stadia factor.')
     try {
+      const details =
+        j.kind === 'survey'
+          ? {
+              ...j,
+              registeredOpening:
+                !!registeredMark ||
+                (isNew && saveMark) ||
+                (!isNew &&
+                  job.kind === 'survey' &&
+                  job.registeredOpening &&
+                  job.station === j.station &&
+                  job.rows[0].name === j.rows[0].name),
+            }
+          : j
       const next = isNew
         ? remember(register, j, saveMark && !registeredMark, saveGear && !gear, pin && !!registeredMark)
         : register
       if (changed && job.kind === 'survey' && j.kind === 'survey') {
         const log = correctionLog(job.rows[0], changed, reason, j.zone)
-        save({ ...j, rows: j.rows.map((a, i) => (i === 0 ? { ...a, correctionLog: log } : a)) }, next)
+        save(
+          {
+            ...j,
+            registeredOpening: details.kind === 'survey' && details.registeredOpening,
+            rows: j.rows.map((a, i) => (i === 0 ? { ...a, correctionLog: log } : a)),
+          },
+          next,
+        )
       } else
-        save(j.kind === 'test' ? { ...j, done: j.done && reduceTest(j).verdict !== 'incomplete' } : j, next)
+        save(
+          j.kind === 'test' ? { ...j, done: j.done && reduceTest(j).verdict !== 'incomplete' } : details,
+          next,
+        )
     } catch (e) {
       warn(e instanceof Error ? e.message : 'Check the register details.')
     }
@@ -150,7 +175,7 @@ export function JobDetails({
               makePrimary={pin}
               setPrimary={setPin}
             />
-            <div className="pair">
+            <div className={r.type === 'BM' ? 'pair' : 'pair long-mark'}>
               <Field
                 label="Opening mark"
                 placeholder="BM1"
@@ -177,7 +202,7 @@ export function JobDetails({
                 on={(v) => start({ type: v as keyof typeof markTypes, verified: false })}
               />
             </div>
-            <div className="pair">
+            <div className="pair reference-datum">
               <Field
                 label="Reference mark RL"
                 num
@@ -197,7 +222,7 @@ export function JobDetails({
               <Pick
                 label="Datum"
                 value={j.datum}
-                options={{ LGH: 'LGH · Local gauge', AHD: 'AHD', ASS: 'Assumed' }}
+                options={{ LGH: datums.LGH, AHD: 'AHD', ASS: 'Assumed' }}
                 on={(v) => {
                   update({
                     datum: v as Datum,
@@ -215,12 +240,23 @@ export function JobDetails({
                 }}
               />
             </div>
+            {warning && (
+              <p className="mark-warning" role="status">
+                {warning}
+              </p>
+            )}
             {j.datum !== 'ASS' && (
-              <Tick
-                label="I verified the mark and datum"
-                checked={r.verified}
-                on={(verified) => start({ verified })}
-              />
+              <div className="verify-mark">
+                <Tick
+                  label={markTypes[r.type as keyof typeof markTypes] + ' verified'}
+                  checked={r.verified}
+                  on={(verified) => start({ verified })}
+                />
+                <p className="hint">
+                  Confirm the {markTypes[r.type as keyof typeof markTypes]?.toLowerCase()} name, RL and datum
+                  are correct.
+                </p>
+              </div>
             )}
             <Field
               num
@@ -235,6 +271,9 @@ export function JobDetails({
               <>
                 <p className="hint">{changed}</p>
                 <Field label="Reason for correction" required value={reason} on={setReason} />
+                {changed.includes('Gauge zero') && (
+                  <p className="hint">Include the source of the new gauge zero.</p>
+                )}
               </>
             )}
             <Notes
@@ -267,7 +306,7 @@ export function JobDetails({
                 <summary>How the levels connect</summary>
                 <InspectArt kind="datum" />
                 <p>
-                  In this example, 3.500mLGH plus 72.000 m gives 75.500mAHD. For an assumed datum, first
+                  In this example, 3.500mGD plus 72.000 m gives 75.500mAHD. For an assumed datum, first
                   identify a surveyed point with a known RL.
                 </p>
               </details>
@@ -708,9 +747,9 @@ export function Settings({
   backup,
   install,
   allowUpdates,
-  backupRegister,
+  restoreBackup,
 }: {
-  backupRegister?: () => void
+  restoreBackup?: () => void
   allowUpdates: boolean
   prefs: Profile
   save: (p: Profile) => void
@@ -790,18 +829,36 @@ export function Settings({
         Save settings
         <Check />
       </button>
-      <Disclosure title="This device">
-        <p>Records stay in this browser. Clearing its data can remove your surveys. Keep a copy elsewhere.</p>
-        <button className="secondary" onClick={backup}>
-          <FileDown />
-          Back up all records
-        </button>
-        {backupRegister && (
-          <button className="secondary" onClick={backupRegister}>
-            <FileDown />
-            Export register
+      <Disclosure title="Back up and restore">
+        <p className="hint">
+          A JSON backup includes all saved surveys, two-peg tests, settings and the register. Keep a copy
+          outside this browser.
+        </p>
+        <div className="backup-actions">
+          <button className="secondary compact" onClick={backup}>
+            <FileDown aria-hidden="true" size={17} />
+            Back up all
           </button>
+          <button
+            className="secondary compact"
+            onClick={restoreBackup}
+            disabled={!restoreBackup || p !== prefs}
+          >
+            <FileUp aria-hidden="true" size={17} />
+            Restore backup
+          </button>
+        </div>
+        {p !== prefs ? (
+          <p className="hint">
+            Save your settings before you restore a backup. A backup only includes saved settings.
+          </p>
+        ) : (
+          !restoreBackup && (
+            <p className="hint">Return to the field book after you save your work to restore a backup.</p>
+          )
         )}
+      </Disclosure>
+      <Disclosure title="This device">
         {install ? (
           <button className="secondary" onClick={install}>
             Install LevelSheet

@@ -41,6 +41,6 @@ test('a corrected opening backsight, waterline or method records its own change'
   assert.deepEqual(recovered.jobs[0], j)
 })
 test('a future format gives a version instruction without guessing its contents', async () => {
-  const file = new File([JSON.stringify({ format: 'LevelSheet', version: 2, jobs: [] })], 'future.json')
+  const file = new File([JSON.stringify({ format: 'LevelSheet', version: 3, jobs: [] })], 'future.json')
   await assert.rejects(restore(file), /newer format/)
 })

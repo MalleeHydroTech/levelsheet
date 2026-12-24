@@ -55,6 +55,7 @@ export interface Row {
   mark: string
   stacked: boolean
   step: string
+  leftInPlace?: boolean
   adjustment: string
   actionNote: string
   // 'staff' retains the original measured waterline, including an explicit zero.
@@ -72,6 +73,8 @@ export interface Row {
 export interface Survey extends Base {
   kind: 'survey'
   datum: Datum
+  registeredOpening?: boolean
+  openingCheck?: string
   opening: string
   zero: string
   tieId: string

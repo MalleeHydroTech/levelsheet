@@ -174,19 +174,50 @@ small {
 .import,
 .filebutton {
   background: white;
-  box-shadow: var(--shade);
+  box-shadow:
+    0 1px 2px #28220e0a,
+    0 4px 10px -3px #28220e18;
   border: 1px solid var(--line);
 }
 .minor,
 .filebutton,
+.secondary.compact,
 .import {
-  min-height: 41px;
+  min-height: 44px;
   font-size: 14px;
   padding: 0 14px;
   border-radius: 11px;
 }
 .minor {
   background: var(--faint);
+}
+.update-line {
+  gap: 6px;
+  padding-bottom: 15px;
+}
+.update-line .compact {
+  padding-inline: 10px;
+  gap: 6px;
+}
+.update-line small {
+  color: var(--ink);
+  font-weight: 550;
+  font-size: 13px;
+}
+.update-status:not(:empty) {
+  display: block;
+  margin-bottom: 15px;
+}
+.backup-actions {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(9.3rem, 100%), 1fr));
+}
+.backup-actions button {
+  padding-inline: 9px;
+}
+button:is(.secondary, .import):active:not(:disabled) {
+  box-shadow: 0 1px 2px #28220e0a;
 }
 .filebutton {
   display: inline-flex;
@@ -374,6 +405,13 @@ main {
 .librarytitle h2 {
   font-size: 27px;
 }
+.librarytitle {
+  flex-wrap: wrap;
+}
+.librarytitle > .line {
+  margin-left: auto;
+  gap: 4px;
+}
 .bookhelp {
   font-size: 15px;
   color: var(--quiet);
@@ -454,7 +492,27 @@ main {
 }
 .registertools button {
   font-size: 14px;
-  min-height: 42px;
+  min-height: 44px;
+}
+.register-key {
+  line-height: 1.5;
+  font-size: 15px;
+}
+.register-key > p + p,
+.register-key h3 + p {
+  margin-top: 8px;
+}
+.register-key section {
+  margin-top: 22px;
+}
+.register-key dt {
+  margin: 14px 0 2px;
+  font-weight: 620;
+  color: #07577c;
+}
+.register-key code {
+  font-size: 14px;
+  overflow-wrap: anywhere;
 }
 .reglist summary {
   font-size: 15px;
@@ -1185,11 +1243,16 @@ tbody tr:last-child td {
     background: #f9f8f3;
   }
   .icon:hover,
-  .minor:hover,
-  .secondary:hover,
-  .import:hover,
-  .filebutton:hover {
+  .minor:hover {
     background: #eeede8;
+  }
+  button:is(.secondary, .import):hover:not(:disabled, :active),
+  .filebutton:hover {
+    border-color: #c4c2b9;
+    box-shadow:
+      0 1px 3px #28220e0c,
+      0 6px 14px -3px #28220e21;
+    transform: translateY(-1px);
   }
   .textaction:hover {
     text-decoration: underline;
@@ -1444,7 +1507,7 @@ progress::-webkit-progress-value {
   }
   .import {
     font-size: 14px;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 12px;
     gap: 7px;
   }
@@ -1663,6 +1726,10 @@ progress::-webkit-progress-value {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  button:is(.secondary, .import),
+  .filebutton {
+    transform: none !important;
+  }
   *,
   *::before,
   *::after {

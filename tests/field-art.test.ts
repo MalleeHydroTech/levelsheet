@@ -105,7 +105,7 @@ test('each walkthrough step pairs a different figure with the current practice r
   )
   assert.deepEqual(
     steps.map((step) => step.value),
-    ['4.925mLGH', '1.985mLGH', '2.825mLGH', '4.563mLGH', '1.986mLGH', '1.631mLGH', '0.603mLGH', '+1 mm'],
+    ['4.925mGD', '1.985mGD', '2.825mGD', '4.563mGD', '1.986mGD', '1.631mGD', '0.603mGD', '+1 mm'],
   )
   assert.equal(steps[2].rows[2].bs, '')
   assert.equal(steps[2].rows[2].id, steps[3].rows[2].id)
@@ -115,7 +115,7 @@ test('each walkthrough step pairs a different figure with the current practice r
     assert.ok(svg.includes(steps[i].reading))
     if (i === 5) {
       assert.ok(svg.includes('0.080 m'))
-      assert.ok(svg.includes('Foot 1.551mLGH'))
+      assert.ok(svg.includes('Foot 1.551mGD'))
       assert.equal(steps[i].s.rows.at(-1)?.contact.LGH, 1.551)
     }
   }

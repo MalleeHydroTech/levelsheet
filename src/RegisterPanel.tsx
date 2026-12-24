@@ -1,6 +1,8 @@
 import { useId, useMemo, useState } from 'react'
 import { ArrowUpFromLine, Check, ChevronRight, Download, FileSpreadsheet, Trash2 } from 'lucide-react'
-import { Field, Panel, Pick, Tick } from './controls'
+import { Disclosure, Field, Panel, Pick, Tick } from './controls'
+import { RegisterKey } from './RegisterKey'
+import { datumLabel } from './presentation'
 import { download, when } from './data'
 import {
   applyMark,
@@ -33,7 +35,7 @@ export function markLabel(m: Mark, primary = false) {
     m.blocked
       ? 'Do not use'
       : d
-        ? m.levels[d] + 'm' + d
+        ? m.levels[d] + 'm' + datumLabel(d)
         : m.other
           ? m.other + ' m ' + m.otherName
           : 'RL unknown',
@@ -382,6 +384,17 @@ export function RegisterPanel({
             <ArrowUpFromLine />
             Import CSV
           </button>
+          {reg.source && (
+            <p className="hint reg-source">
+              Imported{' '}
+              {new Date(reg.source.importedAt).toLocaleDateString('en-AU', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+              })}{' '}
+              from {reg.source.file}
+            </p>
+          )}
           <div className="line registertools">
             {hasData && (
               <button className="textaction" onClick={() => exportRegister(reg)}>
@@ -396,10 +409,12 @@ export function RegisterPanel({
           </div>
           {!hasData && (
             <p className="hint">
-              Use one CSV for stations, marks and instruments. You can also add entries when you start a
-              survey.
+              The example uses fictional stations, marks and instruments. Replace them with your own entries.
             </p>
           )}
+          <Disclosure title="CSV column guide">
+            <RegisterKey />
+          </Disclosure>
         </>
       )}
       {hasData && (
@@ -407,7 +422,7 @@ export function RegisterPanel({
           <Field
             label="Search register"
             type="search"
-            placeholder="Station number, name or instrument"
+            placeholder="Station or instrument"
             value={q}
             on={(v) => {
               search(v)
@@ -459,7 +474,7 @@ export function RegisterPanel({
                       ) : null}
                       <p>
                         {[
-                          ...Object.entries(m.levels).map(([d, v]) => v && v + 'm' + d),
+                          ...Object.entries(m.levels).map(([d, v]) => v && v + 'm' + datumLabel(d)),
                           m.other && m.other + ' m ' + m.otherName,
                         ]
                           .filter(Boolean)

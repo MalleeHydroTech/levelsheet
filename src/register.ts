@@ -1,5 +1,6 @@
 import { parse } from 'csv-parse/browser/esm/sync'
 import { decimal } from './engine'
+import { officeDate, registerDate } from './dates'
 import type { Datum, Survey, Job } from './model'
 
 export const markTypes = {
@@ -29,7 +30,12 @@ export type Instrument = {
   test: string
   local?: boolean
 }
-export type Register = { stations: Station[]; instruments: Instrument[]; choices?: [string, string][] }
+export type Register = {
+  source?: { file: string; importedAt: string }
+  stations: Station[]
+  instruments: Instrument[]
+  choices?: [string, string][]
+}
 export const emptyRegister: Register = { stations: [], instruments: [] }
 export const key = (s: string) => s.trim().toUpperCase()
 export const equipmentName = (i: Instrument) => [i.make, i.model].filter(Boolean).join(' ')
@@ -39,6 +45,29 @@ export const usable = (m: Mark) => !m.blocked && !!knownDatum(m)
 export const totalMarks = (r: Register) => r.stations.reduce((n, s) => n + s.marks.length, 0)
 export const blockedCount = (r: Register) =>
   r.stations.reduce((n, s) => n + s.marks.filter((m) => m.blocked).length, 0)
+// Check a working copy without rewriting its measurements or historical declaration.
+export function openingWarning(j: Survey, reg: Register): string {
+  if (j.practice || !j.station.trim() || !j.rows[0]) return ''
+  const r = j.rows[0]
+  const station = reg.stations.find((s) => key(s.number) === key(j.station))
+  const mark = station?.marks.find((m) => key(m.name) === key(r.name))
+  if (mark?.blocked) return r.name + ' has been withdrawn. Do not use this mark.'
+  if (!station || !mark)
+    return j.registeredOpening || (j.registeredOpening === undefined && r.verified && reg.stations.length > 0)
+      ? 'The opening mark is missing from this register. Check the latest office register.'
+      : ''
+  if (mark.type !== r.type || (station.name && j.site && key(station.name) !== key(j.site)))
+    return 'The station or mark type differs from the register. Check the opening mark.'
+  const level = mark.levels[j.datum]
+  if (level && decimal(level) !== decimal(j.opening))
+    return 'The opening RL differs from the register. Check the mark and datum.'
+  if (!level && j.registeredOpening !== false)
+    return 'The register has no RL for this mark on the selected datum.'
+  if (station.zero && j.zero && decimal(station.zero) !== decimal(j.zero))
+    return 'Gauge zero differs from the register. Check the datum connection.'
+  return ''
+}
+
 export function primaryMark(s: Station, r: Register) {
   const choice = r.choices?.find(([id]) => id === key(s.number))
   return (
@@ -81,6 +110,7 @@ export function applyMark(j: Survey, s: Station, m?: Mark): Survey {
   const datum = m && knownDatum(m)
   return {
     ...j,
+    registeredOpening: !!m,
     station: s.number,
     site: s.name,
     zero: s.zero,
@@ -102,10 +132,27 @@ export function applyMark(j: Survey, s: Station, m?: Mark): Survey {
     ),
   }
 }
-const fields =
-  'station_number,station_name,gauge_zero_mAHD,mark_type,mark_name,primary,status,description,rl_lgh_m,rl_ahd_m,rl_assumed_m,rl_other,datum_other_name,make,model,serial_number,reading_method,last_calibration_date,last_two_peg_date'.split(
-    ',',
-  )
+export const fields = [
+  'station_number',
+  'station_name',
+  'gauge_zero_mAHD',
+  'mark_type',
+  'mark_name',
+  'primary',
+  'status',
+  'description',
+  'rl_lgh_m',
+  'rl_ahd_m',
+  'rl_assumed_m',
+  'rl_other',
+  'datum_other_name',
+  'make',
+  'model',
+  'serial_number',
+  'reading_method',
+  'last_calibration_date',
+  'last_two_peg_date',
+] as const
 const csvLimit = 3 * 1024 * 1024
 export class RegisterError extends Error {}
 const bad = (message: string): never => {
@@ -114,15 +161,10 @@ const bad = (message: string): never => {
 const recordLimit = 10000
 export async function fromFile(file: File) {
   if (file.size > csvLimit) bad('Choose a register up to 3 MB.')
-  return parseRegister(await file.text())
-}
-function dateOK(x: string) {
-  return (
-    !x ||
-    (/^\d{4}-\d{2}-\d{2}$/.test(x) &&
-      !Number.isNaN(Date.parse(x)) &&
-      new Date(x).toISOString().slice(0, 10) === x)
-  )
+  return {
+    ...parseRegister(await file.text()),
+    source: { file: file.name.slice(-255), importedAt: new Date().toISOString() },
+  }
 }
 export function parseRegister(text: string): Register {
   if (text.length > csvLimit || text.includes('\uFFFD') || text.includes('\0'))
@@ -188,8 +230,16 @@ export function parseRegister(text: string): Register {
       if (instruments.has(key(serial))) fail('The serial number occurs twice.')
       if (!['', 'digital', 'manual_automatic'].includes(method.toLowerCase()))
         fail('Use digital or manual_automatic for reading_method.')
-      if (!dateOK(test) || !dateOK(calibration)) fail('Use YYYY-MM-DD for instrument dates.')
-      instruments.set(key(serial), { make, model, serial, method: method.toLowerCase(), calibration, test })
+      const checkedDate = (v: string, column: string) =>
+        registerDate(v) ?? fail('Check ' + column + '. Use DD/MM/YYYY, for example 23/04/2026.')
+      instruments.set(key(serial), {
+        make,
+        model,
+        serial,
+        method: method.toLowerCase(),
+        calibration: checkedDate(calibration, 'last_calibration_date'),
+        test: checkedDate(test, 'last_two_peg_date'),
+      })
       continue
     }
     if (cells.slice(13).some(Boolean)) fail('Give each instrument a serial number and its own row.')
@@ -333,6 +383,7 @@ export function reviewRegister(old: Register, incoming: Register): RegisterRevie
     return s && !s.marks.some((m) => m.primary) && s.marks.some((m) => key(m.name) === name && usable(m))
   })
   const register = checkCapacity({
+    ...(incoming.source && { source: incoming.source }),
     stations: [...stations.values()],
     instruments: [...instruments.values()],
     choices,
@@ -353,7 +404,7 @@ export function confirmRegister(review: RegisterReview, approved: ReadonlySet<st
   }))
   const primary = new Set(stations.filter((s) => s.marks.some((m) => m.primary)).map((s) => key(s.number)))
   const choices = review.register.choices?.filter(([id]) => !primary.has(id))
-  return checkCapacity({ stations, instruments: review.register.instruments, choices })
+  return checkCapacity({ ...review.register, stations, choices })
 }
 export function remember(reg: Register, j: Job, mark: boolean, gear: boolean, primary: boolean) {
   let next = reg
@@ -431,7 +482,7 @@ function checkCapacity(r: Register) {
   return r
 }
 export function registerCSV(reg: Register) {
-  const rows = [fields]
+  const rows: (readonly string[])[] = [fields]
   for (const s of reg.stations) {
     const primary = primaryMark(s, reg)
     const head = [s.number, s.name, s.zero]
@@ -453,7 +504,15 @@ export function registerCSV(reg: Register) {
       ])
   }
   for (const i of reg.instruments)
-    rows.push([...Array(13).fill(''), i.make, i.model, i.serial, i.method, i.calibration, i.test])
+    rows.push([
+      ...Array(13).fill(''),
+      i.make,
+      i.model,
+      i.serial,
+      i.method,
+      officeDate(i.calibration),
+      officeDate(i.test),
+    ])
   return (
     '\uFEFF' +
     rows
@@ -473,7 +532,7 @@ export function registerCSV(reg: Register) {
 export const template: Register = {
   stations: [
     {
-      number: '000901',
+      number: '123456',
       name: 'Wattleglass Creek at Lantern Bend',
       zero: '72.000',
       marks: [
@@ -487,10 +546,72 @@ export const template: Register = {
           other: '',
           otherName: '',
         },
+        {
+          type: 'TBM',
+          name: 'TBM2',
+          primary: false,
+          blocked: true,
+          description: 'Bolt on the left bank landing. The landing has moved.',
+          levels: { LGH: '2.180', AHD: '74.180', ASS: '' },
+          other: '',
+          otherName: '',
+        },
+        {
+          type: 'SSM',
+          name: 'SSM EX3',
+          primary: false,
+          blocked: false,
+          description: 'Centre of the survey plug beside the access gate.',
+          levels: { LGH: '', AHD: '76.235', ASS: '' },
+          other: '',
+          otherName: '',
+        },
+        {
+          type: 'PSM',
+          name: 'PSM EX4',
+          primary: false,
+          blocked: false,
+          description: 'Survey pin at the upstream end of the old mill wall.',
+          levels: { LGH: '', AHD: '', ASS: '' },
+          other: '12.630',
+          otherName: 'Mill survey datum',
+        },
+      ],
+    },
+    {
+      number: '123457',
+      name: 'Wattleglass Creek at Paperbark Ford',
+      zero: '',
+      marks: [
+        {
+          type: 'TBM',
+          name: 'TBM1',
+          primary: true,
+          blocked: false,
+          description: 'Top of the pin in bedrock on the right bank. Assigned RL for this survey.',
+          levels: { LGH: '', AHD: '', ASS: '100.000' },
+          other: '',
+          otherName: '',
+        },
       ],
     },
   ],
   instruments: [
-    { make: 'Sokkia', model: 'SDL50', serial: 'DEMO-001', method: 'digital', calibration: '', test: '' },
+    {
+      make: 'Sokkia',
+      model: 'SDL50',
+      serial: 'DEMO-001',
+      method: 'digital',
+      calibration: '2026-06-18',
+      test: '2026-12-03',
+    },
+    {
+      make: 'Leica',
+      model: 'NA720',
+      serial: 'DEMO-002',
+      method: 'manual_automatic',
+      calibration: '2026-07-09',
+      test: '2026-12-14',
+    },
   ],
 }

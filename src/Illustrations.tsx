@@ -119,7 +119,7 @@ export const figures = {
   ],
   return: [
     'Closing foresight on BM1',
-    'The closing foresight is 1.062 m on the same brass pin. The closing reduced level is 3.501mLGH, 1 mm above the opening level.',
+    'The closing foresight is 1.062 m on the same brass pin. The closing reduced level is 3.501mGD, 1 mm above the opening level.',
   ],
   start: [
     'Backsight on a benchmark',
@@ -131,7 +131,7 @@ export const figures = {
   ],
   repeat: [
     'Repeat sight',
-    'After the move, rest the staff on the same folded ear. Compare the two reduced levels.',
+    'After moving the level, rest the staff on the same folded ear. Compare the two reduced levels.',
   ],
   ctr: [
     'Cease to record at a BU07 orifice',
@@ -276,7 +276,7 @@ function PictureBody({ kind: k, sample = false }: { kind: Picture; sample?: bool
       <>
         <rect x="3" width="314" y="3" height="41" rx="4" fill="#e4eff1" />
         <Label x={12} y={19} bold>
-          Station 000901
+          Station 123456
         </Label>
         <Label x={12} y={38} size={12}>
           Wattleglass Creek at Lantern Bend
@@ -286,7 +286,7 @@ function PictureBody({ kind: k, sample = false }: { kind: Picture; sample?: bool
           BM1
         </Label>
         <Label x={99} y={66}>
-          3.500mLGH
+          3.500mGD
         </Label>
         <Label x={40} y={97} bold>
           TBM2

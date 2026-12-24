@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import {
+  ArrowRight,
+  TriangleAlert,
   Check,
   Flag,
   ArrowRightLeft,
@@ -10,6 +12,9 @@ import {
   Undo2,
   Droplets,
 } from 'lucide-react'
+import { datumLabel, gaugeName, plateReview, plateAction, plateDifference } from './presentation'
+import { RunReview } from './RunReview'
+import { openingWarning } from './register'
 import { changedReadings, correctionLog } from './corrections'
 import { reduceSurvey, usesReference } from './engine'
 import { key as registerKey, markTypes, type Register } from './register'
@@ -233,7 +238,7 @@ export function Sheet({
             <th>FS</th>
             {datums.map((d) => (
               <th key={d} scope="col" className="rl-col">
-                RL <small>{d}</small>
+                RL <small>{datumLabel(d)}</small>
               </th>
             ))}
             <th className="extra">Remarks</th>
@@ -258,7 +263,7 @@ export function Sheet({
                       {r.type}
                       {r.role === 'change' && <ArrowRightLeft size={13} />}
                     </b>
-                    <small>{!r.name && r.type === 'SG' && r.mark ? r.mark + ' m' : rowName(r)}</small>
+                    <small>{rowName(r)}</small>
                   </button>
                 </td>
                 <td>{r.bs}</td>
@@ -288,25 +293,40 @@ function Results({
   datums,
   change,
   edit,
+  issue,
 }: {
   j: Survey
   s: SurveyResult
   datums: Datum[]
   change: Change
+  issue: string
   edit: (i: number) => void
 }) {
   const [adjust, set] = useState<number | null>(null)
   const [move, put] = useState(''),
     [note, annotate] = useState('')
   const [up, raise] = useState(true)
+  const [left, keep] = useState<boolean | null>(null)
+  function openAction(i: number) {
+    const r = j.rows[i],
+      error = s.rows[i].error
+    set(i)
+    keep(r.leftInPlace || !canAdjust ? true : r.adjustment ? false : null)
+    raise(r.adjustment ? +r.adjustment >= 0 : !error || error < 0)
+    put(r.adjustment ? String(Math.abs(+r.adjustment)) : '')
+    annotate(r.actionNote)
+  }
   const log = j.loggerTime && j.logger
+  const reviews = plateReview(j, s)
+  const canAdjust = s.verdict === 'pass' && !issue
   return (
     <div className="group results">
       <div className="outcome">
         <Status v={s.verdict} />
         <h2>{s.misclose === null ? 'Check the run' : mm(s.misclose) + ' misclose'}</h2>
         <p>
-          {mm(s.allowance, false)} allowable with {s.changes} {s.changes === 1 ? 'change' : 'changes'}
+          {mm(s.allowance, false)} allowable with {s.changes}{' '}
+          {s.changes === 1 ? 'change point' : 'change points'}
         </p>
         <div className="totals">
           <span>
@@ -323,21 +343,18 @@ function Results({
           </span>
         </div>
       </div>
-      {s.verdict === 'fail' && (
-        <p className="error">Check the readings. Repeat the survey before moving a plate.</p>
-      )}
-      <Messages messages={s.warnings} />
+      <RunReview j={j} s={s} datum={datums[0]} edit={edit} action={openAction} issue={issue} />
+      <Messages messages={s.warnings.filter((w) => !w.startsWith('Opening reference mark unverified'))} />
       <h3>Surveyed points</h3>
       {j.rows.map((r, i) => {
         const a = s.rows[i],
           l = a.levels[datums[0]],
           g = r.type === 'SG',
-          limit = Number(j.policy.plateLimit),
           error = a.error,
-          check = error !== null && Math.abs(error) > limit
+          { owner, outside: check } = reviews[i]
         const logRL = a.levels[j.loggerDatum]
         return (
-          <div key={r.id} className="resultpoint">
+          <div key={r.id} className="resultpoint" id={'point-' + i} tabIndex={-1}>
             <button type="button" onClick={() => edit(i)} className="rowlink">
               <span>
                 <strong>{rowName(r)}</strong>
@@ -369,23 +386,22 @@ function Results({
               </p>
             )}
             {r.type === 'CTR' && (
-              <p>
+              <p className="contact-detail">
                 Staff contact {metre(a.contact[datums[0]], datums[0])}
-                {r.offset
-                  ? ' · ' +
-                    Math.abs(Number(r.offset)) +
-                    ' mm ' +
-                    (+r.offset < 0 ? 'above' : 'below') +
-                    ' (' +
-                    r.offsetKind +
-                    ')'
-                  : ''}
+                {r.offsetKind === 'direct'
+                  ? ' · Direct sight'
+                  : r.offset && r.offsetKind !== 'unknown'
+                    ? ' · ' +
+                      Math.abs(Number(r.offset)) +
+                      ' mm ' +
+                      (+r.offset < 0 ? 'above' : +r.offset > 0 ? 'below' : 'at contact') +
+                      ' (' +
+                      r.offsetKind +
+                      ')'
+                    : ''}
               </p>
             )}
-            {a.repeatDiff !== null && <p>Repeat difference {mm(a.repeatDiff)}</p>}
-            {g && error != null && (
-              <p className={check ? 'alerttext' : ''}>Plate {mm(error)} from its marked level</p>
-            )}
+            {a.repeatDiff !== null && owner === i && <p>Repeat difference {mm(a.repeatDiff)}</p>}
             {g &&
               r.stacked &&
               l !== null &&
@@ -399,74 +415,125 @@ function Results({
                   {metre(l + Number(r.high) - Number(r.mark), datums[0])}
                 </p>
               )}
+            <Messages messages={a.warnings.filter((w) => w !== 'Plate outside the survey policy limit.')} />
+            {g && (error !== null || plateAction(r) || canAdjust) && (
+              <div className={cn('plate-line', check && 'outside', r.leftInPlace && 'acknowledged')}>
+                <span>
+                  {check && <TriangleAlert />}
+                  {error === null ? 'Plate' : plateDifference(error)}
+                  {r.leftInPlace && '. No adjustment made.'}
+                </span>
+                {owner !== i && (
+                  <small>{a.repeatDiff !== null ? 'Recheck ' + mm(a.repeatDiff) : 'See recheck'}</small>
+                )}
+                {owner === i && (canAdjust || (check && !r.adjustment)) && (
+                  <button type="button" onClick={() => openAction(i)}>
+                    {plateAction(r) ? 'Edit action' : 'Record action'} <ArrowRight />
+                  </button>
+                )}
+              </div>
+            )}
             {g && r.adjustment && (
               <p>
-                Movement {mm(+r.adjustment)}. Calculated RL{' '}
-                {l === null ? 'unknown' : metre(l + Number(r.adjustment) / 1000, datums[0])}. {r.actionNote}
+                {+r.adjustment > 0 ? 'Raised ' : 'Lowered '}
+                {Math.abs(+r.adjustment)} mm.
+                {l !== null &&
+                  ' Estimated RL after movement ' + metre(l + +r.adjustment / 1000, datums[0]) + '.'}
               </p>
             )}
-            <Messages messages={a.warnings} />
-            {g && s.verdict === 'pass' && (
-              <button
-                type="button"
-                className="minor"
-                onClick={() => {
-                  set(i)
-                  raise(r.adjustment ? +r.adjustment >= 0 : !error || error < 0)
-                  put(r.adjustment ? String(Math.abs(+r.adjustment)) : check ? String(Math.abs(error)) : '')
-                  annotate(r.actionNote)
-                }}
-              >
-                {r.adjustment ? 'Edit movement' : 'Record adjustment'}
-              </button>
-            )}
+            {g && r.actionNote && <p>{r.actionNote}</p>}
           </div>
         )
       })}
-      {log && (
-        <p>
-          Logger {j.logger}m{j.loggerDatum} at {j.loggerTime} {j.zone}
-        </p>
-      )}
       {adjust != null && (
-        <Panel title="Plate movement" close={() => set(null)}>
-          <p>{rowName(j.rows[adjust])}</p>
-          <div className="pair">
-            <Pick
-              label="Direction"
-              value={up ? 'up' : 'down'}
-              on={(v) => raise(v === 'up')}
-              options={{ up: 'Raised', down: 'Lowered' }}
-            />
-            <Field num label="Actual movement" unit="mm" value={move} on={put} />
+        <Panel title="Record action" close={() => set(null)}>
+          <p>
+            <strong>{rowName(j.rows[adjust])}</strong>
+            {s.rows[adjust].error != null && ' · ' + plateDifference(s.rows[adjust].error!)}
+          </p>
+          <div className="modes action-options" role="group" aria-label="Plate action">
+            <button
+              className={left === false ? 'chosen' : ''}
+              aria-pressed={left === false}
+              disabled={!canAdjust}
+              onClick={() => {
+                if (left !== false) {
+                  keep(false)
+                  annotate(j.rows[adjust].adjustment ? j.rows[adjust].actionNote : '')
+                }
+              }}
+            >
+              Adjusted
+            </button>
+            <button
+              className={left ? 'chosen' : ''}
+              aria-pressed={left === true}
+              onClick={() => {
+                if (!left) {
+                  keep(true)
+                  annotate(j.rows[adjust].leftInPlace ? j.rows[adjust].actionNote : '')
+                }
+              }}
+            >
+              Left in place
+            </button>
           </div>
-          <Notes
-            label="How you checked it"
-            value={note}
-            on={annotate}
-            hint="Measured from the scribed line"
-          />
-          <p className="hint">Keep the original reading. Recheck the plate when practical.</p>
-          <button
-            className="primary"
-            disabled={!valid(move) || !Number(move)}
-            onClick={() => {
-              change(
-                {
-                  ...j,
-                  rows: j.rows.map((r, i) =>
-                    i === adjust
-                      ? { ...r, adjustment: String(Number(move) * (up ? 1 : -1)), actionNote: note }
-                      : r,
-                  ),
-                },
-                'Movement recorded',
-              )
-              set(null)
-            }}
-          >
-            Save movement
-          </button>
+          {!canAdjust && <p className="hint">{issue || 'Repeat the survey before moving a plate.'}</p>}
+          {left !== null && (
+            <>
+              {!left && (
+                <div className="pair">
+                  <Pick
+                    label="Direction"
+                    value={up ? 'up' : 'down'}
+                    on={(v) => raise(v === 'up')}
+                    options={{ up: 'Raised', down: 'Lowered' }}
+                  />
+                  <Field num label="Actual movement" unit="mm" value={move} on={put} />
+                </div>
+              )}
+              <Notes
+                label={left ? 'Reason (optional)' : 'How you checked it'}
+                rows={3}
+                value={note}
+                on={annotate}
+                hint={left ? 'Why the plate stayed in place' : 'Measured from the scribed line'}
+              />
+              {!left && <p className="hint">Keep the original reading. Recheck the plate when practical.</p>}
+              <button
+                className="primary"
+                disabled={!left && (!canAdjust || !valid(move) || !Number(move))}
+                onClick={() => {
+                  const previous = j.rows[adjust]
+                  if (
+                    left &&
+                    previous.adjustment &&
+                    !window.confirm('Replace the recorded movement with no adjustment?')
+                  )
+                    return
+                  change(
+                    {
+                      ...j,
+                      rows: j.rows.map((r, i) =>
+                        i === adjust
+                          ? {
+                              ...r,
+                              leftInPlace: left,
+                              adjustment: left ? '' : String(Number(move) * (up ? 1 : -1)),
+                              actionNote: note,
+                            }
+                          : r,
+                      ),
+                    },
+                    left ? 'No adjustment made' : 'Movement recorded',
+                  )
+                  set(null)
+                }}
+              >
+                Save action <Check />
+              </button>
+            </>
+          )}
         </Panel>
       )}
     </div>
@@ -488,6 +555,7 @@ export function SurveyView({
   const station = register.stations.find(
     (t) => registerKey(t.number) === registerKey(j.station) && registerKey(t.name) === registerKey(j.site),
   )
+  const issue = j.done ? (j.openingCheck ?? '') : openingWarning(j, register)
   const last = j.rows.at(-1)!,
     pending = last.role === 'change' && !last.bs,
     closed = last.role === 'close'
@@ -587,6 +655,7 @@ export function SurveyView({
       ...j.rows[0],
       id: uid(),
       role: 'close',
+      correctionLog: undefined,
       bs: '',
       fs: '',
       description: 'Return to opening mark',
@@ -599,6 +668,7 @@ export function SurveyView({
   const linked =
     !!r.repeat ||
     !!r.adjustment ||
+    !!r.leftInPlace ||
     j.tieId === r.id ||
     j.rows.some((v) => v.ref === r.id || v.repeat === r.id)
   const doSave = () => {
@@ -641,13 +711,6 @@ export function SurveyView({
       while (j.rows.some((v) => v.name === 'TP' + n)) n++
       booking.name = 'TP' + n
     }
-    if (r.type === 'SG' && r.mark && r.low && r.high && !r.description)
-      booking.description =
-        (+r.mark === +r.high ? 'Top of ' : +r.mark === +r.low ? 'Bottom of ' : r.mark + ' m graduation on ') +
-        r.low +
-        ' to ' +
-        r.high +
-        ' m staff gauge'
     const booked = rows.map((v) => (v === r ? booking : v))
     change(
       { ...j, rows: booked, done: rows.at(-1)?.role === 'close' },
@@ -662,7 +725,12 @@ export function SurveyView({
     if (edit !== null) cancel()
     else {
       begin(row({ type: 'SG' }))
-      if (r.role === 'close') window.scrollTo({ top: 0, behavior: 'instant' })
+      if (r.role === 'close')
+        requestAnimationFrame(() => {
+          if (window.matchMedia('(max-width: 880px)').matches)
+            document.querySelector('.results')?.scrollIntoView({ block: 'start', behavior: 'instant' })
+          else window.scrollTo({ top: 0, behavior: 'instant' })
+        })
       else if (isFS || window.matchMedia('(pointer: fine)').matches) aim()
       else
         requestAnimationFrame(() => {
@@ -775,7 +843,7 @@ export function SurveyView({
               label="Point name"
               value={r.name}
               on={(name) => draft({ name, verified: false })}
-              placeholder={r.type === 'TMP' ? 'Automatic' : 'Optional'}
+              placeholder={gaugeName(r) || (r.type === 'TMP' ? 'Automatic' : 'Optional')}
             />
           </div>
           {station && !!station.marks.length && !linked && Object.hasOwn(markTypes, r.type) && (
@@ -949,6 +1017,13 @@ export function SurveyView({
     <>
       <div className="runlayout">
         <div className="bookside">
+          {!closed && issue && (
+            <button className="mark-warning" onClick={setup}>
+              <TriangleAlert />
+              <span>{issue}</span>
+              <ChevronRight />
+            </button>
+          )}
           <div className="summaryline">
             <span>
               {s.changes + 1} {s.changes ? 'setups' : 'setup'}
@@ -981,19 +1056,19 @@ export function SurveyView({
           )}
           {s.datums.length > 1 && s.datums.includes('LGH') && (
             <div className="datum-switch">
-              <span>LGH uses the local gauge datum</span>
+              <span>GD · Gauge datum</span>
               <button
                 type="button"
                 className="textaction"
                 aria-pressed={localOnly}
                 onClick={() => setLocalOnly(!localOnly)}
               >
-                {localOnly ? 'Show all RLs' : 'LGH only'}
+                {localOnly ? 'Show all RLs' : 'GD only'}
               </button>
             </div>
           )}
           <Sheet j={j} s={s} datums={datums} edit={review} />
-          {!j.rows[0].verified && j.datum !== 'ASS' && (
+          {!closed && !issue && !j.rows[0].verified && j.datum !== 'ASS' && (
             <p className="hint ref-check">Opening mark and datum unverified</p>
           )}
           <div className="line sheetfoot">
@@ -1019,6 +1094,7 @@ export function SurveyView({
                         is: '',
                         bs: '',
                         fs: '',
+                        leftInPlace: undefined,
                         adjustment: '',
                         actionNote: '',
                       })
@@ -1044,7 +1120,7 @@ export function SurveyView({
           )}
         </div>
         {closed ? (
-          <Results j={j} s={s} datums={datums} change={change} edit={review} />
+          <Results issue={issue} j={j} s={s} datums={datums} change={change} edit={review} />
         ) : (
           <section className="entry">{edit === null && content}</section>
         )}

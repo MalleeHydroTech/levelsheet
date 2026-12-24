@@ -6,6 +6,7 @@ import type { Survey } from './model'
 import { Disclosure, Field } from './controls'
 import { InspectArt } from './Illustrations'
 import { WaterExample } from './WaterExample'
+import { RegisterKey, registerTerms } from './RegisterKey'
 
 const topics = [
   {
@@ -73,7 +74,7 @@ const topics = [
           clocks. Compare readings for the same time and datum.
         </p>
         <p className="worked-note">
-          In the practice run, the water level was 1.631mLGH at 10:42 AEST. The logger read 1.632mLGH, or 1 mm
+          In the practice run, the water level was 1.631mGD at 10:42 AEST. The logger read 1.632mGD, or 1 mm
           higher.
         </p>
       </div>
@@ -87,7 +88,7 @@ const topics = [
         <InspectArt kind="start" />
         <ol>
           <li>
-            Match the identifier and location to the station record. Find the exact spot for the staff foot.
+            Use the station’s benchmark details to find the mark. Check exactly where the staff foot goes.
           </li>
           <li>
             Check the reduced level (RL) and datum. An RL gives the height of a point relative to a stated
@@ -95,7 +96,8 @@ const topics = [
           </li>
           <li>
             Enter the <b>Opening mark</b>, <b>Reference mark RL</b> and <b>Datum</b>. Tick{' '}
-            <b>I verified the mark and datum</b> only after you check both.
+            <b>Benchmark verified</b> when the name, RL and datum are correct. The label follows the mark
+            type. If you leave the box unticked, the report shows <b>Unverified</b>.
           </li>
           <li>
             Enter the <b>Opening backsight</b>. Select <b>Start run</b>.
@@ -105,31 +107,32 @@ const topics = [
           BM1. Top of the brass pin in the concrete apron, 2 m upstream of the hut.
         </p>
         <p>
-          Where possible, check another benchmark against the station record. A small misclose cannot tell you
-          whether BM1 has moved.
+          Check another benchmark if you can. A loop can close on the wrong mark. If the register has changed,
+          confirm the mark and RL before continuing.
         </p>
       </div>
     ),
   },
   {
     title: 'Gauge zero and datum connection',
-    terms: 'ASS AHD gauge height local gauge datum GNSS conversion RL GD tie offset known assigned',
+    terms: 'ASS AHD LGH local gauge height local gauge datum GNSS conversion RL GD tie offset known assigned',
     content: (
       <div className="manual">
         <InspectArt kind="datum" />
         <p>
-          <b>RL LGH</b> gives the reduced level relative to the local gauge datum. Some field sheets call it{' '}
-          <b>RL GD</b>. <b>RL AHD</b> uses Australian Height Datum.
+          <b>RL GD</b> is the reduced level on the local gauge datum. Gauge zero is its reference.{' '}
+          <b>RL AHD</b> uses the Australian Height Datum. Register and export files still use LGH for levels
+          on gauge datum. The levels stay the same.
         </p>
         <p>
           Enter the AHD level of the 0.000 m graduation in <b>Gauge zero</b>. Leave it blank if unknown.
           Coordinates alone cannot establish AHD.
         </p>
         <p className="worked-note">
-          BM1 is at 3.500mLGH. Gauge zero is 72.000mAHD. LevelSheet shows the same mark at 75.500mAHD.
+          BM1 is at 3.500mGD. Gauge zero is 72.000mAHD. LevelSheet shows the same mark at 75.500mAHD.
         </p>
         <p>
-          Select <b>LGH only</b> to hide the other columns. Select <b>Show all RLs</b> to bring them back. The
+          Select <b>GD only</b> to hide the other columns. Select <b>Show all RLs</b> to bring them back. The
           PDF report retains all connected levels.
         </p>
         <p>
@@ -226,7 +229,8 @@ const topics = [
   },
   {
     title: 'Staff gauges and stacked plates',
-    terms: 'SG graduation range top bottom interval movement adjustment raise lower stack threshold check',
+    terms:
+      'SG staff gauge gauge board gauge plate graduation range top bottom interval movement adjustment raise lower stack threshold check',
     content: (
       <div className="manual">
         <InspectArt kind="plate" />
@@ -242,7 +246,9 @@ const topics = [
             LevelSheet cannot check the plate without the graduation.
           </li>
           <li>
-            If needed, open <b>Plate range and stack</b>. Enter the lowest and highest graduations.
+            If needed, open <b>Plate range and stack</b>. Enter the lowest and highest graduations. LevelSheet
+            suggests a point name. For a clamp at the 1.700 m mark, line up the staff contact with the
+            graduation. Enter 1.700. You can change the suggested name.
           </li>
           <li>
             For equal plates that touch, enter the length of one plate. Use 0.5 m for half-metre plates.
@@ -250,13 +256,14 @@ const topics = [
           </li>
         </ol>
         <p className="worked-note">
-          The 2.000 m graduation is at 1.985mLGH. The plate sits 15 mm low. A reading from this plate is 15 mm
-          high.
+          In the sample run, the 2 m graduation was at 1.985mGD. The crew raised the plate 15 mm after
+          closure. The check sight from setup 2 gave 4.563 m minus 2.563 m, or 2.000mGD.
         </p>
         <p>
-          <b>After closure.</b> Check the mark and misclose. Follow your organisation’s policy. If you move
-          the plate, select <b>Record adjustment</b>. Enter the direction, actual movement in millimetres and
-          how you checked it.
+          <b>Before you leave.</b> Check the misclose and the opening mark. Select a plate in the review, or
+          select <b>Record action</b> beside the plate. If you moved the plate, select <b>Adjusted</b>. Record
+          the direction and the actual movement in millimetres. Otherwise select <b>Left in place</b>. You can
+          add a reason.
         </p>
         <p>
           The report keeps the original sight. It estimates the new RL from the recorded movement. Take a
@@ -344,8 +351,8 @@ const topics = [
           </li>
         </ol>
         <p className="worked-note">
-          In this example, the staff rests on the top rim of the submerged BU07 cap at 0.643mLGH. The centre
-          of the outlet is an estimated 40 mm below the rim. The estimated CTR is 0.603mLGH.
+          In this example, the staff rests on the top rim of the submerged BU07 cap at 0.643mGD. The centre of
+          the outlet is an estimated 40 mm below the rim. The estimated CTR is 0.603mGD.
         </p>
         <p>
           Check the fitting and orientation before using an estimate. The top of the cap and the tip of the
@@ -416,8 +423,8 @@ const topics = [
         </p>
         <ol>
           <li>
-            Check that the office file is complete. Select <b>Import</b> from the field book. Review the
-            entries before confirming.
+            Check that the office file is complete. Open <b>Register</b> and select <b>Import CSV</b>. Review
+            the entries before confirming.
           </li>
           <li>
             Select <b>Level run</b>. Type part of the station number or name. Check both before selecting the
@@ -433,6 +440,10 @@ const topics = [
           </li>
         </ol>
         <p>
+          <b>Check the file.</b> The import date tells you when you loaded the file. Confirm the office
+          revision before you use it.
+        </p>
+        <p>
           <b>Replacing the register.</b> Import removes office entries missing from the new file. Local
           additions, withdrawn marks and saved surveys remain.
         </p>
@@ -445,39 +456,15 @@ const topics = [
   },
   {
     title: 'Prepare the office CSV',
-    terms: 'template format columns register serial primary do_not_use unverified station numbers',
+    terms: 'template format columns register serial primary CSV column guide ' + registerTerms,
     content: (
       <div className="manual">
         <InspectArt kind="register" />
         <p>
-          Open <b>Register</b>. Select <b>Download example CSV</b>. Keep the headings. Format station and
-          serial numbers as text to keep leading zeros.
+          Open <b>Register</b> and select <b>Download example CSV</b>. Replace the fictional entries with your
+          own.
         </p>
-        <ul>
-          <li>
-            <b>Station.</b> Use one row per mark. Repeat the station number and name. Leave unknown values
-            blank. Zero is a value.
-          </li>
-          <li>
-            <b>Mark.</b> Enter its type, description and a unique name at this station. Use the RL column for
-            its datum. Enter gauge zero in metres AHD only. Use up to four decimal places.
-          </li>
-          <li>
-            <b>Primary benchmark.</b> Enter <code>yes</code> in <code>primary</code> for one usable mark with
-            a known RL. You can also nominate it on the device.
-          </li>
-          <li>
-            <b>Status.</b> Use <code>do_not_use</code> for a withdrawn mark. Give the reason in its
-            description. LevelSheet also blocks descriptions containing “do not use” or “unreliable”. Use{' '}
-            <code>unverified</code> for other marks.
-          </li>
-          <li>
-            <b>Instrument.</b> Use one row per level. Enter the make, model and serial number. Use{' '}
-            <code>digital</code> for a digital level. Use <code>manual_automatic</code> for a dumpy or
-            automatic level. Enter calibration and test dates as YYYY-MM-DD.
-          </li>
-        </ul>
-        <p>Save as UTF-8 CSV. The limits are 10,000 records and 3 MB.</p>
+        <RegisterKey />
       </div>
     ),
   },
@@ -501,21 +488,22 @@ const topics = [
             level have separate columns.
           </li>
           <li>
-            <b>JSON record.</b> Restore the readings, survey details and policy in a compatible version of
-            LevelSheet. Earlier versions can omit corrections. Version 0.2.4 cannot open a record that uses{' '}
-            <b>At surface</b>.
+            <b>JSON record.</b> Save one survey with its readings, corrections and policy. Use LevelSheet
+            0.4.0 or later to restore new files.
           </li>
         </ul>
         <p>
           <b>Keep a copy.</b> Records stay in this browser. Clearing browser data can erase them. In the field
           book, select <b>Back up all</b>. Check the file in your downloads. Save the file outside this
-          browser. Export the register separately. If <b>Not saved</b> appears, back up before closing the
-          tab.
+          browser. The backup includes settings and the station and instrument register. If <b>Not saved</b>{' '}
+          appears, back up before closing the tab.
         </p>
         <p>
-          <b>Restore.</b> Select <b>Import</b> from the field book. Open the JSON file. Check the list and
+          <b>Restore.</b> Open <b>Back up and restore</b> in <b>Settings</b>. Select <b>Restore backup</b>.
+          For a single survey, select <b>Import JSON</b> in the field book. Open the file. Check the list and
           confirm. Import each part of a split backup. LevelSheet skips identical records and keeps changed
-          records as separate copies.
+          records as separate copies. LevelSheet keeps any register already on the device. Check the office
+          register before you resume work. The import date only tells you when this device loaded the file.
         </p>
         <p>
           Check both setups on a recovered two-peg test. Finish the test to include it in reminders. Practice
@@ -613,7 +601,7 @@ function Walkthrough({ back, finish }: { back: () => void; finish: () => void })
                 <th>BS</th>
                 <th>IS</th>
                 <th>FS</th>
-                <th>RL LGH</th>
+                <th>RL GD</th>
               </tr>
             </thead>
             <tbody>
@@ -662,27 +650,12 @@ function Walkthrough({ back, finish }: { back: () => void; finish: () => void })
 export function Guide({ start }: { start: (kind: 'survey' | 'test') => void }) {
   const [walk, setWalk] = useState(false)
   const [query, setQuery] = useState('')
-  const [chosen, setChosen] = useState<number | null>(null)
   const words = query
     .toLowerCase()
     .trim()
     .split(/[\s-]+/)
     .filter(Boolean)
   const matches = topics.filter((_, i) => words.every((word) => index[i].includes(word)))
-  if (chosen !== null) {
-    const topic = topics[chosen]
-    return (
-      <div className="group manual-list">
-        <button className="textaction" type="button" data-sound="back" onClick={() => setChosen(null)}>
-          <ArrowLeft /> All topics
-        </button>
-        <h3 tabIndex={-1} ref={(el) => el?.focus({ preventScroll: true })}>
-          {topic.title}
-        </h3>
-        {topic.content}
-      </div>
-    )
-  }
   if (walk) return <Walkthrough back={() => setWalk(false)} finish={() => start('survey')} />
   return (
     <div className="group">
@@ -712,23 +685,6 @@ export function Guide({ start }: { start: (kind: 'survey' | 'test') => void }) {
         value={query}
         on={setQuery}
       />
-      {!words.length && (
-        <div className="guide-shortcuts" aria-label="Common topics">
-          {['Water level', 'Change point', 'Two-peg', 'Datum'].map((tag, i) => (
-            <button
-              type="button"
-              key={tag}
-              onClick={(evt) => {
-                const body = evt.currentTarget.closest('.body')
-                setChosen([1, 0, 10, 3][i])
-                if (body) body.scrollTop = 0
-              }}
-            >
-              {tag}
-            </button>
-          ))}
-        </div>
-      )}
       <div aria-live="polite" className="hint" hidden={!words.length}>
         {matches.length
           ? matches.length + (matches.length === 1 ? ' topic' : ' topics')
